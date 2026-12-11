@@ -97,7 +97,8 @@ def _extract_details_fields(doc: ParsedDocument) -> list[str]:
 
 
 def _extract_signatory_roles(doc: ParsedDocument) -> list[SignatoryRoleRule]:
-    seen: dict[str, SignatoryRoleRule] = {}
+    seen: set[str] = set()
+    roles: list[SignatoryRoleRule] = []
     for tbl in doc.tables:
         if tbl.table_type != "approval":
             continue
@@ -109,37 +110,40 @@ def _extract_signatory_roles(doc: ParsedDocument) -> list[SignatoryRoleRule]:
                 if not m:
                     continue
                 canonical_role, aliases = _canonical_signatory_role(m.group(1))
-                if canonical_role in seen:
-                    continue
                 lines = [ln.strip() for ln in cell.split("/") if ln.strip()]
                 person_hint: Optional[str] = None
                 title_hint: Optional[str] = None
                 for ln in lines[1:]:
                     low = ln.lower()
-                    if low.startswith("date"):
+                    if low.startswith("date") or low.startswith("tarikh"):
                         continue
                     if ln in ("(NAME)", "[Position]", "(Name)", "[Name]") or re.fullmatch(r"[\(\[].*[\)\]]", ln) and "name" in low:
                         continue
                     if person_hint is None and not any(
-                        t in low for t in ("head of", "director", "dean", "officer", "huffaz leadership", "centre")
+                        t in low for t in ("head of", "director", "dean", "officer", "huffaz leadership", "centre", "programme manager")
                     ):
-                        # Strip wrapping parens if real name like "(PROF. DR. NURUL FADZLIN BT HASBULLAH)"
-                        cleaned_name = ln.strip("()")
+                        cleaned_name = re.sub(r"\s*date\s*:.*$", "", ln.strip("()"), flags=re.IGNORECASE).strip()
                         if len(cleaned_name) >= 4 and "position" not in low:
                             person_hint = cleaned_name
                     elif title_hint is None and any(
                         t in low for t in ("head of", "director", "dean", "programme manager", "officer")
                     ):
-                        title_hint = ln.strip("()")
-                seen[canonical_role] = SignatoryRoleRule(
-                    role_label=canonical_role,
-                    aliases=aliases,
-                    expected_person_hint=person_hint,
-                    expected_title_hint=title_hint,
-                    required=True,
-                    severity="must_fix",
+                        title_hint = re.sub(r"\s*date\s*:.*$", "", ln.strip("()"), flags=re.IGNORECASE).strip()
+                dedup_key = f"{canonical_role}|{(person_hint or title_hint or '').lower()}"
+                if dedup_key in seen:
+                    continue
+                seen.add(dedup_key)
+                roles.append(
+                    SignatoryRoleRule(
+                        role_label=canonical_role,
+                        aliases=aliases,
+                        expected_person_hint=None if canonical_role == "Prepared by" else person_hint,
+                        expected_title_hint=title_hint,
+                        required=True,
+                        severity="must_fix",
+                    )
                 )
-    return list(seen.values())
+    return roles
 
 
 def extract_rules_from_document(doc: ParsedDocument) -> RuleSet:
@@ -207,10 +211,14 @@ def extract_rules_from_document(doc: ParsedDocument) -> RuleSet:
         body_font_aliases=font_aliases,
         body_font_size_pt=body_size,
         body_font_size_tolerance_pt=0.5,
+        check_table_fonts=True,
+        table_min_font_size_pt=10.0,
         heading_must_be_bold=heading_bold,
         heading_must_be_uppercase=heading_upper,
         body_alignment=body_alignment,
+        check_line_spacing=True,
         line_spacing=doc.dominant_line_spacing,
+        line_spacing_tolerance=0.25,
         cover_page_required=doc.cover_page_detected,
         cover_fields_required=list(doc.cover_fields.keys()),
         cover_logos_min=doc.first_page_image_count if doc.cover_page_detected else 0,
@@ -273,6 +281,9 @@ def extract_rules_from_document(doc: ParsedDocument) -> RuleSet:
         required_tables=req_tables,
         required_details_fields=req_details,
         signatory_roles=signatory_roles,
+        check_signatory_order=True,
+        check_signatory_titles=True,
+        check_signatory_dates=True,
         require_committee_matric_numbers=has_matric,
         require_madani_script=require_madani,
     )
@@ -300,6 +311,15 @@ def extract_rules_from_document(doc: ParsedDocument) -> RuleSet:
         check_budget_numbering=True,
         check_date_time_consistency=True,
         check_matric_format=True,
+        check_cover_details_consistency=True,
+        check_submission_lead_time=True,
+        min_submission_lead_days=21,
+        submission_lead_severity="must_fix",
+        check_budget_policy=True,
+        require_budget_grand_total=True,
+        max_refreshment_per_pax_rm=10.0,
+        max_total_budget_rm=3000.0,
+        check_budget_deficit=True,
     )
 
     return RuleSet(

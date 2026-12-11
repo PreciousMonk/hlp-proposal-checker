@@ -31,7 +31,22 @@ def client():
         yield c
 
 
-def _make_compliant_hlp_docx(path: Path) -> None:
+def _make_compliant_hlp_docx(
+    path: Path,
+    *,
+    days_ahead: int = 45,
+    cover_date_override: str | None = None,
+    table_font: str = "Times New Roman",
+    refreshment_pax_rate: float | None = None,
+    swap_signatories: bool = False,
+) -> None:
+    from datetime import date, timedelta
+
+    target_dt = date.today() + timedelta(days=days_ahead)
+    target_date_str = target_dt.strftime("%d %B %Y")
+    target_weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][target_dt.weekday()]
+    cover_date_str = cover_date_override or target_date_str
+
     d = docx.Document()
     sec = d.sections[0]
     sec.page_width = docx.shared.Mm(210)
@@ -45,7 +60,6 @@ def _make_compliant_hlp_docx(path: Path) -> None:
     style.font.name = "Times New Roman"
     style.font.size = Pt(12)
 
-    # Create a tiny valid PNG to act as cover logos
     from PIL import Image
     img_path = path.parent / "logo.png"
     Image.new("RGB", (80, 80), (7, 105, 102)).save(img_path)
@@ -56,7 +70,7 @@ def _make_compliant_hlp_docx(path: Path) -> None:
 
     for lbl, val in [
         ("Proposal On:", "HLP Youth Quranic Leadership Seminar"),
-        ("Date:", "15 August 2026"),
+        ("Date:", cover_date_str),
         ("Time:", "8:30 AM - 4:30 PM"),
         ("Venue:", "Main Auditorium, IIUM Gombak"),
         ("Organiser:", "Huffaz Leadership Program (HLP)"),
@@ -73,7 +87,7 @@ def _make_compliant_hlp_docx(path: Path) -> None:
         ("3. IMPACT OF THE PROGRAMME (HLP SD)", "Participants gain practical leadership experience grounded in Quranic ethics."),
         (
             "4. DETAILS OF THE PROGRAMME",
-            "Name of Programme: HLP Youth Quranic Leadership Seminar\nDay: Saturday\nDate: 15 August 2026\nTime: 8:30 AM - 4:30 PM\nVenue: Main Auditorium, IIUM Gombak\nSpeaker: Dr. Ahmad Kamil\nParticipants: 120 IIUM Students",
+            f"Name of Programme: HLP Youth Quranic Leadership Seminar\nDay: {target_weekday}\nDate: {target_date_str}\nTime: 8:30 AM - 4:30 PM\nVenue: Main Auditorium, IIUM Gombak\nSpeaker: Dr. Ahmad Kamil\nParticipants: 120 IIUM Students",
         ),
     ]
     for title, body in sections:
@@ -115,6 +129,12 @@ def _make_compliant_hlp_docx(path: Path) -> None:
     t_comm.rows[2].cells[1].text = "SITI NUR AISYAH"
     t_comm.rows[2].cells[2].text = "2410970"
     t_comm.rows[2].cells[3].text = "Secretary"
+    if table_font != "Times New Roman":
+        for row in t_comm.rows:
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    for r in p.runs:
+                        r.font.name = table_font
 
     # 7. EXPENDITURE
     hp = d.add_paragraph()
@@ -123,31 +143,52 @@ def _make_compliant_hlp_docx(path: Path) -> None:
     t_bud = d.add_table(rows=4, cols=4)
     for idx, htxt in enumerate(["No.", "Particular", "Amount", "Total"]):
         t_bud.rows[0].cells[idx].text = htxt
-    t_bud.rows[1].cells[0].text = "1."
-    t_bud.rows[1].cells[1].text = "Speaker Honorarium"
-    t_bud.rows[1].cells[2].text = "RM 300.00"
-    t_bud.rows[1].cells[3].text = "RM 300.00"
-    t_bud.rows[2].cells[0].text = "2."
-    t_bud.rows[2].cells[1].text = "Bunting & Banner"
-    t_bud.rows[2].cells[2].text = "RM 150.00"
-    t_bud.rows[2].cells[3].text = "RM 150.00"
-    t_bud.rows[3].cells[1].text = "Total"
-    t_bud.rows[3].cells[3].text = "RM 450.00"
+    if refreshment_pax_rate is not None:
+        t_bud.rows[1].cells[0].text = "1."
+        t_bud.rows[1].cells[1].text = f"Refreshments @ RM{refreshment_pax_rate:.2f} X 20 Pax"
+        tot_ref = refreshment_pax_rate * 20
+        t_bud.rows[1].cells[2].text = f"RM {tot_ref:,.2f}"
+        t_bud.rows[1].cells[3].text = f"RM {tot_ref:,.2f}"
+        t_bud.rows[2].cells[0].text = "2."
+        t_bud.rows[2].cells[1].text = "Bunting & Banner"
+        t_bud.rows[2].cells[2].text = "RM 150.00"
+        t_bud.rows[2].cells[3].text = "RM 150.00"
+        t_bud.rows[3].cells[1].text = "Total"
+        t_bud.rows[3].cells[3].text = f"RM {tot_ref + 150.0:,.2f}"
+    else:
+        t_bud.rows[1].cells[0].text = "1."
+        t_bud.rows[1].cells[1].text = "Speaker Honorarium"
+        t_bud.rows[1].cells[2].text = "RM 300.00"
+        t_bud.rows[1].cells[3].text = "RM 300.00"
+        t_bud.rows[2].cells[0].text = "2."
+        t_bud.rows[2].cells[1].text = "Bunting & Banner"
+        t_bud.rows[2].cells[2].text = "RM 150.00"
+        t_bud.rows[2].cells[3].text = "RM 150.00"
+        t_bud.rows[3].cells[1].text = "Total"
+        t_bud.rows[3].cells[3].text = "RM 450.00"
 
     # 8. CONCLUSION
     hp = d.add_paragraph()
     hr = hp.add_run("8. CONCLUSION")
     hr.bold = True
-    bp = d.add_paragraph("We seek the endorsement and approval of Huffaz Leadership Program for this initiative.")
+    d.add_paragraph("We seek the endorsement and approval of Huffaz Leadership Program for this initiative.")
 
     # 9. APPROVAL
     hp = d.add_paragraph()
     hr = hp.add_run("9. APPROVAL")
     hr.bold = True
     t_app = d.add_table(rows=2, cols=2)
-    t_app.rows[0].cells[0].text = "Prepared by:\nALI BIN AHMAD\nProgram Manager\nHuffaz Leadership Programme\nDate: 1/7/2026"
-    t_app.rows[0].cells[1].text = "Checked by:\nSITI NUR AISYAH\nSecretary\nHuffaz Leadership Programme\nDate: 2/7/2026"
-    t_app.rows[1].cells[0].text = "Approved by:\nPROF. DR. NURUL FADZLIN BT HASBULLAH\nHead of Huffaz Leadership Programme\nDate:"
+    prep_txt = "Prepared by:\nALI BIN AHMAD\nProgram Manager\nHuffaz Leadership Programme\nDate: 1/7/2026"
+    chk_txt = "Checked by:\nSITI NUR AISYAH\nSecretary\nHuffaz Leadership Programme\nDate: 2/7/2026"
+    app_txt = "Approved by:\nPROF. DR. NURUL FADZLIN BT HASBULLAH\nHead of Huffaz Leadership Programme\nDate:"
+    if swap_signatories:
+        t_app.rows[0].cells[0].text = app_txt
+        t_app.rows[0].cells[1].text = chk_txt
+        t_app.rows[1].cells[0].text = prep_txt
+    else:
+        t_app.rows[0].cells[0].text = prep_txt
+        t_app.rows[0].cells[1].text = chk_txt
+        t_app.rows[1].cells[0].text = app_txt
 
     d.save(str(path))
 
@@ -242,7 +283,7 @@ def test_check_ccc_proposal_catches_real_budget_errors(client):
     with open(CCC_SAMPLE, "rb") as f:
         res = client.post(
             "/api/check",
-            data={"template_id": "ccc-ccap-madani", "run_ai": "false"},
+            data={"template_id": "ccc-ccap-madani", "run_ai": "false", "reference_date": "2026-06-12"},
             files={"file": ("CCC_Proposal_Maqasid_Quran_Tafsir.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
         )
     assert res.status_code == 200
@@ -253,8 +294,8 @@ def test_check_ccc_proposal_catches_real_budget_errors(client):
     assert len(line_errs) == 1
     assert "BUDGET_GRAND_TOTAL_MISMATCH" not in codes
     assert "BUDGET_NUMBERING_GAP" in codes
-    # Verify Tuesday 2026 schedule dates did NOT trigger false weekday mismatch
     assert "DATE_WEEKDAY_MISMATCH" not in codes
+    assert "SUBMISSION_LEAD_TIME_TOO_SHORT" not in codes
     assert "HLP Proposal Check Summary" in body["whatsapp_summary"]
 
 
@@ -370,3 +411,44 @@ def test_download_sample_and_admin_auth_flow(client, tmp_path):
     # Delete custom template
     dele = client.delete(f"/api/admin/templates/{new_tid}", headers=headers)
     assert dele.status_code == 200
+
+
+def test_short_lead_time_triggers_must_fix(client, tmp_path):
+    p = tmp_path / "short_lead.docx"
+    _make_compliant_hlp_docx(p, days_ahead=10)
+    with open(p, "rb") as f:
+        res = client.post(
+            "/api/check",
+            data={"template_id": "hlp-standard", "run_ai": "false"},
+            files={"file": ("short_lead.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+    assert res.status_code == 200
+    issues = {i["code"]: i for i in res.json()["issues"]}
+    assert "SUBMISSION_LEAD_TIME_TOO_SHORT" in issues
+    assert issues["SUBMISSION_LEAD_TIME_TOO_SHORT"]["severity"] == "must_fix"
+
+
+def test_refreshment_cap_and_table_font_and_signatory_order_and_cover_mismatch(client, tmp_path):
+    p = tmp_path / "policy_defects.docx"
+    _make_compliant_hlp_docx(
+        p,
+        days_ahead=35,
+        cover_date_override="01 January 2029",
+        table_font="Calibri",
+        refreshment_pax_rate=15.0,
+        swap_signatories=True,
+    )
+    with open(p, "rb") as f:
+        res = client.post(
+            "/api/check",
+            data={"template_id": "hlp-standard", "run_ai": "false"},
+            files={"file": ("policy_defects.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+    assert res.status_code == 200
+    issues = res.json()["issues"]
+    codes = {i["code"] for i in issues}
+    assert "BUDGET_REFRESHMENT_CAP_EXCEEDED" in codes
+    assert "SIGNATORY_ORDER_WRONG" in codes
+    assert "COVER_DETAILS_MISMATCH" in codes
+    assert "TABLE_FONT_MISMATCH" in codes
+

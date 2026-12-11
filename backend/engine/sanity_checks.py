@@ -136,9 +136,57 @@ def _to_minutes(hour: int, minute: int, ampm: Optional[str]) -> int:
     return h * 60 + minute
 
 
+_SIGNATORY_ROLE_RANK = 0
+_STOPWORDS = {"proposal", "on", "programme", "program", "the", "of", "for", "and", "in", "with", "to", "a", "an", "course", "by"}
+_REFRESHMENT_RE = re.compile(
+    r"\b(refreshment|refreshments|food|meal|meals|breakfast|lunch|dinner|supper|jamuan|makanan|minuman|catering|katering|bento|pack)\b",
+    re.IGNORECASE,
+)
+
+
+def _sig_tokens(txt: str) -> list[str]:
+    return [w for w in re.sub(r"[^a-z0-9\s]", " ", (txt or "").lower()).split() if len(w) >= 3 and w not in _STOPWORDS]
+
+
+def _is_placeholder_val(val: Optional[str]) -> bool:
+    if not val or not val.strip():
+        return True
+    return bool(re.search(r"(?:_{3,}|…{2,}|\.{5,}|dd/mm/yyyy|\btbd\b|\btba\b|\[\s*insert|\[\s*position|\(name\))", val, re.IGNORECASE))
+
+
+def _collect_details_kv(doc: ParsedDocument) -> tuple[dict[str, str], Optional[str]]:
+    kv: dict[str, str] = {}
+    bid: Optional[str] = None
+    for tbl in doc.tables:
+        if tbl.table_type == "details":
+            bid = tbl.block_id
+            for row in tbl.rows:
+                if row and row[0].strip():
+                    k = row[0].strip().rstrip(":").lower()
+                    v = " ".join(c.strip() for c in row[1:] if c.strip())
+                    kv[k] = v
+            if kv:
+                return kv, bid
+    from backend.parser.schema import canonicalize_heading_title
+    in_det = False
+    for b in doc.blocks:
+        if b.kind == "heading":
+            in_det = canonicalize_heading_title(b.text) == "details"
+            if in_det and bid is None:
+                bid = b.block_id
+            continue
+        if in_det and b.kind == "paragraph" and ":" in b.text:
+            k, v = b.text.split(":", 1)
+            kl = k.strip().lower()
+            if 2 <= len(kl) <= 45:
+                kv[kl] = v.strip()
+    return kv, bid
+
+
 def run_sanity_checks(
     doc: ParsedDocument,
     rules: SanityRules,
+    reference_date: Optional[date] = None,
 ) -> tuple[list[CheckIssue], list[PassedCheck]]:
     issues: list[CheckIssue] = []
     passed: list[PassedCheck] = []
@@ -150,38 +198,22 @@ def run_sanity_checks(
         counter += 1
         return val
 
-    # 1. Placeholders, blanks, and leftover sample instructions
+    # 1. Placeholders, grouped blanks, and leftover sample instructions
     if rules.detect_placeholders:
         placeholder_hits = 0
+        blank_groups: dict[str, list[tuple[str, str]]] = {}
+
         for blk in doc.blocks:
             text = blk.text or ""
             if not text:
                 continue
-            loc = f"Page {blk.page_hint}"
-            if blk.kind == "cover_field":
-                loc = "Cover Page"
+            loc = "Cover Page" if blk.kind == "cover_field" else f"Page {blk.page_hint}"
 
-            # Blank underline / dot fills
             if _BLANK_FILL_RE.search(text):
                 placeholder_hits += 1
-                issues.append(
-                    CheckIssue(
-                        id=next_id("blank"),
-                        category="sanity_checks",
-                        severity="must_fix",
-                        code="UNFILLED_BLANK_LINE",
-                        title="Unfilled blank underscore / dotted placeholder found",
-                        message="A template blank line ('____' or '……') has not been replaced with real content.",
-                        expected="Actual programme information without underscore/dotted template blanks",
-                        found=text[:120],
-                        location=loc,
-                        fix_steps="Replace the blank line with your actual proposal text or delete the placeholder line.",
-                        block_id=blk.block_id,
-                    )
-                )
+                blank_groups.setdefault(loc, []).append((blk.block_id, text))
                 continue
 
-            # Explicit placeholder tokens like (NAME), [Position], [Introduce...]
             m_tok = _PLACEHOLDER_TOKEN_RE.search(text)
             if m_tok:
                 placeholder_hits += 1
@@ -202,7 +234,6 @@ def run_sanity_checks(
                 )
                 continue
 
-            # Empty Details field lines like "Date:" or "Venue:"
             if blk.kind == "paragraph" and _EMPTY_LABEL_RE.match(text):
                 placeholder_hits += 1
                 issues.append(
@@ -222,7 +253,6 @@ def run_sanity_checks(
                 )
                 continue
 
-            # Leftover sample instruction phrases
             for phrase in rules.forbidden_template_phrases:
                 if phrase.strip() and phrase.lower() in text.lower():
                     placeholder_hits += 1
@@ -243,7 +273,27 @@ def run_sanity_checks(
                     )
                     break
 
-        # Empty table checks (tentative / budget / committee)
+        for loc, grp in blank_groups.items():
+            issues.append(
+                CheckIssue(
+                    id=next_id("blank"),
+                    category="sanity_checks",
+                    severity="must_fix",
+                    code="UNFILLED_BLANK_LINE",
+                    title=f"{len(grp)} unfilled blank underscore / dotted lines on {loc}" if len(grp) > 1 else "Unfilled blank underscore / dotted placeholder found",
+                    message=(
+                        f"Found {len(grp)} unedited template blank line(s) on {loc}."
+                        if len(grp) > 1
+                        else "A template blank line ('____' or '……') has not been replaced with real content."
+                    ),
+                    expected="Actual programme information without underscore/dotted template blanks",
+                    found=" | ".join(t[:40] for _, t in grp[:3]),
+                    location=loc,
+                    fix_steps="Replace the blank lines with actual proposal details or delete unused lines.",
+                    block_id=grp[0][0],
+                )
+            )
+
         for tbl in doc.tables:
             if tbl.table_type == "tentative" and len(tbl.rows) >= 2:
                 data_rows = tbl.rows[1:]
@@ -266,11 +316,7 @@ def run_sanity_checks(
                         )
                     )
             elif tbl.table_type == "committee" and len(tbl.rows) >= 2:
-                blank_name_rows = 0
-                for r in tbl.rows[1:]:
-                    # Check if row has a position/role but empty name
-                    if any(c.strip() for c in r) and len(r) >= 2 and not r[1].strip():
-                        blank_name_rows += 1
+                blank_name_rows = sum(1 for r in tbl.rows[1:] if any(c.strip() for c in r) and len(r) >= 2 and not r[1].strip())
                 if blank_name_rows >= 2:
                     placeholder_hits += 1
                     issues.append(
@@ -299,22 +345,213 @@ def run_sanity_checks(
                 )
             )
 
-    # 2. RM Budget table arithmetic & numbering checks
+    # 1b. Cover vs Details Cross-Check + 21-Day Submission Lead-Time
+    det_kv, det_bid = _collect_details_kv(doc)
+
+    def _get_det(*keys: str) -> Optional[str]:
+        for k, v in det_kv.items():
+            if any(p in k for p in keys) and v:
+                return v
+        return None
+
+    det_title = _get_det("name of programme", "name of program", "title", "nama program")
+    det_date_str = _get_det("date", "tarikh")
+    det_time_str = _get_det("time", "masa")
+    det_venue_str = _get_det("venue", "tempat", "platform")
+    cov_lower = {k.lower(): v for k, v in doc.cover_fields.items()}
+    first_h1_idx = next((i for i, b in enumerate(doc.blocks) if b.kind == "heading"), min(10, len(doc.blocks)))
+    cover_corpus = " ".join(b.text for b in doc.blocks[:first_h1_idx] if b.text)
+
+    if rules.check_cover_details_consistency:
+        cross_errs = 0
+        cov_title = cov_lower.get("proposal on") or cov_lower.get("title") or cov_lower.get("programme name")
+        if cov_title and det_title and not _is_placeholder_val(cov_title) and not _is_placeholder_val(det_title):
+            cov_toks = set(_sig_tokens(cover_corpus))
+            det_toks = _sig_tokens(det_title)
+            if len(det_toks) >= 2:
+                matched = sum(1 for w in det_toks if w in cov_toks)
+                if matched / len(det_toks) < 0.30:
+                    cross_errs += 1
+                    issues.append(
+                        CheckIssue(
+                            id=next_id("cross"),
+                            category="sanity_checks",
+                            severity="warning",
+                            code="COVER_DETAILS_MISMATCH",
+                            title="Programme title on Cover differs from Details section",
+                            message="The cover page title does not match Name of Programme in Details.",
+                            expected=cov_title,
+                            found=det_title,
+                            location="Cover Page & Programme Details",
+                            fix_steps="Update Cover Title and Details Programme Name to match.",
+                            block_id=det_bid,
+                        )
+                    )
+        cov_date_str = cov_lower.get("date")
+        if cov_date_str and det_date_str and not _is_placeholder_val(cov_date_str) and not _is_placeholder_val(det_date_str):
+            cd = _parse_date(cov_date_str)
+            dd = _parse_date(det_date_str)
+            if cd and dd and cd != dd:
+                cross_errs += 1
+                issues.append(
+                    CheckIssue(
+                        id=next_id("crossd"),
+                        category="sanity_checks",
+                        severity="must_fix",
+                        code="COVER_DETAILS_MISMATCH",
+                        title="Programme date on Cover conflicts with Details section",
+                        message=f"Cover page states '{cov_date_str}' whereas Details states '{det_date_str}'.",
+                        expected=cov_date_str,
+                        found=det_date_str,
+                        location="Cover Page & Programme Details",
+                        fix_steps="Ensure Cover Page and Details Table state the exact same event date.",
+                        block_id=det_bid,
+                    )
+                )
+        cov_venue = cov_lower.get("venue")
+        if cov_venue and det_venue_str and not _is_placeholder_val(cov_venue) and not _is_placeholder_val(det_venue_str):
+            vt1 = set(_sig_tokens(cov_venue))
+            vt2 = _sig_tokens(det_venue_str)
+            if vt1 and vt2 and not any(w in vt1 for w in vt2):
+                cross_errs += 1
+                issues.append(
+                    CheckIssue(
+                        id=next_id("crossv"),
+                        category="sanity_checks",
+                        severity="warning",
+                        code="COVER_DETAILS_MISMATCH",
+                        title="Venue on Cover differs from Details section",
+                        message=f"Cover venue '{cov_venue}' differs from Details venue '{det_venue_str}'.",
+                        expected=cov_venue,
+                        found=det_venue_str,
+                        location="Cover Page & Programme Details",
+                        fix_steps="Synchronize event venue across Cover Page and Details section.",
+                        block_id=det_bid,
+                    )
+                )
+        cov_time = cov_lower.get("time")
+        if cov_time and det_time_str and not _is_placeholder_val(cov_time) and not _is_placeholder_val(det_time_str):
+            nt1 = re.sub(r"[^0-9apm]", "", cov_time.lower())
+            nt2 = re.sub(r"[^0-9apm]", "", det_time_str.lower())
+            if len(nt1) >= 2 and len(nt2) >= 2 and nt1[:3] not in nt2 and nt2[:3] not in nt1:
+                cross_errs += 1
+                issues.append(
+                    CheckIssue(
+                        id=next_id("crosst"),
+                        category="sanity_checks",
+                        severity="warning",
+                        code="COVER_DETAILS_MISMATCH",
+                        title="Programme time on Cover differs from Details section",
+                        message=f"Cover states '{cov_time}', while Details states '{det_time_str}'.",
+                        expected=cov_time,
+                        found=det_time_str,
+                        location="Cover Page & Programme Details",
+                        fix_steps="Align programme start/end times across Cover and Details.",
+                        block_id=det_bid,
+                    )
+                )
+        if cross_errs == 0 and det_title:
+            passed.append(
+                PassedCheck(
+                    id=next_id("pass"),
+                    category="sanity_checks",
+                    title="Cover & Programme Details aligned",
+                    detail="No date, venue, time, or title conflicts detected.",
+                )
+            )
+
+    # 1c. Submission lead-time rule
+    prog_start_date: Optional[date] = None
+    prog_date_display: Optional[str] = None
+    prog_date_bid: Optional[str] = None
+    date_candidates: list[tuple[Optional[str], Optional[str]]] = [(det_date_str, det_bid), (cov_lower.get("date"), None)]
+    for tbl in doc.tables:
+        if tbl.table_type == "tentative" and len(tbl.rows) >= 2:
+            hdrs = [h.lower() for h in tbl.rows[0]]
+            dcol = next((i for i, h in enumerate(hdrs) if "date" in h or "tarikh" in h), None)
+            if dcol is not None and dcol < len(tbl.rows[1]):
+                date_candidates.append((tbl.rows[1][dcol], tbl.block_id))
+
+    for cand, cbid in date_candidates:
+        if cand and not _is_placeholder_val(cand):
+            dt = _parse_date(cand)
+            if dt:
+                prog_start_date = dt
+                prog_date_display = cand
+                prog_date_bid = cbid
+                break
+
+    if rules.check_submission_lead_time and prog_start_date is not None:
+        ref_dt = reference_date or date.today()
+        days_until = (prog_start_date - ref_dt).days
+        min_lead = rules.min_submission_lead_days
+        iso = prog_start_date.isoformat()
+        if days_until < 0:
+            issues.append(
+                CheckIssue(
+                    id=next_id("past"),
+                    category="sanity_checks",
+                    severity=rules.submission_lead_severity,
+                    code="PROGRAMME_DATE_IN_PAST",
+                    title=f"Programme date ({iso}) is in the past",
+                    message=f"Programme start date ({prog_date_display}) is {abs(days_until)} day(s) before today.",
+                    expected=f"At least {min_lead} days from submission date",
+                    found=f"{iso} ({abs(days_until)} days ago)",
+                    location="Programme Schedule / Details",
+                    fix_steps=f"Update programme date to a future date at least {min_lead} days ahead.",
+                    block_id=prog_date_bid,
+                )
+            )
+        elif days_until < min_lead:
+            issues.append(
+                CheckIssue(
+                    id=next_id("lead"),
+                    category="sanity_checks",
+                    severity=rules.submission_lead_severity,
+                    code="SUBMISSION_LEAD_TIME_TOO_SHORT",
+                    title=f"Programme date is only {days_until} day(s) away (min {min_lead} days)",
+                    message=f"CCC / HLP requires proposals at least {min_lead} days before programme start ({iso}).",
+                    expected=f">= {min_lead} days lead time",
+                    found=f"{days_until} days ({iso})",
+                    location="Programme Schedule / Details",
+                    fix_steps=f"Push event date >= {min_lead} days forward or attach approved short-notice exemption.",
+                    block_id=prog_date_bid,
+                )
+            )
+        else:
+            passed.append(
+                PassedCheck(
+                    id=next_id("pass"),
+                    category="sanity_checks",
+                    title=f"Submission lead time compliant ({days_until} days)",
+                    detail=f"Start date {iso} satisfies >= {min_lead}-day rule.",
+                    block_id=prog_date_bid,
+                )
+            )
+
+    # 2. RM Budget table arithmetic, numbering & policy checks
     budget_tables = [t for t in doc.tables if t.table_type == "budget"]
-    if rules.check_budget_math and budget_tables:
+    if (rules.check_budget_math or rules.check_budget_policy) and budget_tables:
+        from backend.parser.schema import classify_budget_kind
         budget_math_errors = 0
         budget_num_errors = 0
+        total_exp = 0.0
+        total_inc = 0.0
+        has_exp_tbl = False
+        has_inc_tbl = False
+        max_ref_cap = rules.max_refreshment_per_pax_rm
+        max_tot_cap = rules.max_total_budget_rm
 
         for tidx, tbl in enumerate(budget_tables):
             if len(tbl.rows) < 2:
                 continue
+            b_kind = tbl.budget_kind or classify_budget_kind(tbl.heading_context, tbl.prev_paragraph_context, tbl.rows)
             headers = [h.strip().lower() for h in tbl.rows[0]]
             no_col = next((i for i, h in enumerate(headers) if h in ("no", "no.", "bil", "bil.")), None)
             desc_col = next((i for i, h in enumerate(headers) if any(k in h for k in ("particular", "item", "butiran", "perkara"))), None)
             qty_col = next((i for i, h in enumerate(headers) if any(k in h for k in ("qty", "quantity", "kuantiti"))), None)
             unit_col = next((i for i, h in enumerate(headers) if any(k in h for k in ("unit price", "unit cost", "price", "harga"))), None)
 
-            # Identify total/amount column carefully: prefer 'total', then rightmost 'amount'/'jumlah'
             total_col = next((i for i, h in enumerate(headers) if "total" in h or "jumlah" in h), None)
             if total_col is None:
                 amount_cols = [i for i, h in enumerate(headers) if "amount" in h or "rm" in h]
@@ -326,6 +563,7 @@ def run_sanity_checks(
             stated_grand_total: Optional[float] = None
             row_amounts: list[float] = []
             row_qty_products: list[float] = []
+            row_details: list[dict] = []
             item_numbers: list[int] = []
             empty_budget_items = 0
 
@@ -334,7 +572,6 @@ def run_sanity_checks(
                 if not any(c.strip() for c in row):
                     continue
                 if any(k in joined for k in ("total", "jumlah")) and (len(row) < len(headers) or not (desc_col is not None and desc_col < len(row) and row[desc_col].strip() and "total" not in row[desc_col].lower())):
-                    # This is a TOTAL summary row
                     for cell in reversed(row):
                         val = _parse_money(cell)
                         if val is not None:
@@ -342,8 +579,7 @@ def run_sanity_checks(
                             break
                     continue
 
-                # Also handle TOTAL in desc_col
-                if desc_col is not None and desc_col < len(row) and row[desc_col].strip().lower() in ("total", "grand total", "jumlah"):
+                if desc_col is not None and desc_col < len(row) and row[desc_col].strip().lower() in ("total", "grand total", "jumlah", "total (rm)"):
                     for cell in reversed(row):
                         val = _parse_money(cell)
                         if val is not None:
@@ -364,22 +600,23 @@ def run_sanity_checks(
                     if n_val is not None:
                         item_numbers.append(n_val)
 
-                # Inline multiplication check in Particular text (e.g., "@ RM50) X 20 Pax" vs stated RM 200.00)
-                if desc_text and row_amt is not None:
+                inline_u: Optional[float] = None
+                inline_q: Optional[int] = None
+                if desc_text and row_amt is not None and rules.check_budget_math:
                     m1 = _INLINE_MULT_RE_1.search(desc_text)
                     m2 = _INLINE_MULT_RE_2.search(desc_text) if not m1 else None
                     calc_expected: Optional[float] = None
                     calc_expr = ""
                     if m1:
-                        u = float(m1.group(1).replace(",", ""))
-                        q = int(m1.group(2))
-                        calc_expected = round(u * q, 2)
-                        calc_expr = f"RM {u:,.2f} × {q}"
+                        inline_u = float(m1.group(1).replace(",", ""))
+                        inline_q = int(m1.group(2))
+                        calc_expected = round(inline_u * inline_q, 2)
+                        calc_expr = f"RM {inline_u:,.2f} × {inline_q}"
                     elif m2:
-                        q = int(m2.group(1))
-                        u = float(m2.group(2).replace(",", ""))
-                        calc_expected = round(u * q, 2)
-                        calc_expr = f"{q} × RM {u:,.2f}"
+                        inline_q = int(m2.group(1))
+                        inline_u = float(m2.group(2).replace(",", ""))
+                        calc_expected = round(inline_u * inline_q, 2)
+                        calc_expr = f"{inline_q} × RM {inline_u:,.2f}"
 
                     if calc_expected is not None and abs(calc_expected - row_amt) > 0.05:
                         budget_math_errors += 1
@@ -405,10 +642,9 @@ def run_sanity_checks(
                             )
                         )
 
-                # Column qty * unit vs row_amt check
                 qty_val = _parse_int(row[qty_col]) if (qty_col is not None and qty_col < len(row)) else None
                 unit_val = _parse_money(row[unit_col]) if (unit_col is not None and unit_col < len(row)) else None
-                if qty_val is not None and unit_val is not None and row_amt is not None and unit_col != total_col:
+                if rules.check_budget_math and qty_val is not None and unit_val is not None and row_amt is not None and unit_col != total_col:
                     exp_col_tot = round(qty_val * unit_val, 2)
                     if abs(exp_col_tot - row_amt) > 0.05:
                         budget_math_errors += 1
@@ -434,6 +670,16 @@ def run_sanity_checks(
                         row_qty_products.append(round(qty_val * row_amt, 2))
                     else:
                         row_qty_products.append(row_amt)
+                    row_details.append(
+                        {
+                            "r_idx": r_idx,
+                            "desc": desc_text,
+                            "row_amt": row_amt,
+                            "qty": qty_val,
+                            "unit": unit_val,
+                            "inline_u": inline_u,
+                        }
+                    )
 
             if empty_budget_items > 0 and not row_amounts:
                 budget_math_errors += 1
@@ -453,13 +699,32 @@ def run_sanity_checks(
                     )
                 )
 
-            # Grand total check
-            if stated_grand_total is not None and row_amounts:
-                direct_sum = round(sum(row_amounts), 2)
-                qty_sum = round(sum(row_qty_products), 2)
+            is_unit_col_mode = False
+            direct_sum = round(sum(row_amounts), 2)
+            qty_sum = round(sum(row_qty_products), 2)
+
+            if stated_grand_total is None and row_amounts and rules.check_budget_policy and rules.require_budget_grand_total:
+                budget_math_errors += 1
+                issues.append(
+                    CheckIssue(
+                        id=next_id("btotmiss"),
+                        category="sanity_checks",
+                        severity="must_fix",
+                        code="MISSING_BUDGET_TOTAL_ROW",
+                        title="Budget table is missing a TOTAL row",
+                        message=f"Filled budget table lacks a clear TOTAL / GRAND TOTAL row summing RM {direct_sum:,.2f}.",
+                        expected=f"TOTAL row with RM {direct_sum:,.2f}",
+                        found="No TOTAL row",
+                        location=tbl_loc,
+                        fix_steps=f"Add a bottom summary row labeled TOTAL (RM {direct_sum:,.2f}).",
+                        block_id=tbl.block_id,
+                    )
+                )
+            elif stated_grand_total is not None and row_amounts and rules.check_budget_math:
                 if abs(stated_grand_total - direct_sum) <= 0.05:
                     pass
                 elif qty_col is not None and unit_col is None and abs(stated_grand_total - qty_sum) <= 0.05:
+                    is_unit_col_mode = True
                     issues.append(
                         CheckIssue(
                             id=next_id("bambig"),
@@ -496,7 +761,48 @@ def run_sanity_checks(
                         )
                     )
 
-            # Sequential numbering check
+            if rules.check_budget_policy and max_ref_cap > 0 and b_kind == "expenditure":
+                for rd in row_details:
+                    if not _REFRESHMENT_RE.search(rd["desc"]):
+                        continue
+                    per_pax: Optional[float] = None
+                    if rd["inline_u"] is not None:
+                        per_pax = rd["inline_u"]
+                    elif rd["unit"] is not None and unit_col != total_col:
+                        per_pax = rd["unit"]
+                    elif is_unit_col_mode:
+                        per_pax = rd["row_amt"]
+                    elif rd["qty"] is not None and rd["qty"] >= 1:
+                        per_pax = rd["row_amt"] / rd["qty"]
+                    else:
+                        pm = re.search(r"(\d+)\s*(?:pax|orang|participants?)", rd["desc"], re.IGNORECASE)
+                        if pm and int(pm.group(1)) >= 1:
+                            per_pax = rd["row_amt"] / int(pm.group(1))
+                    if per_pax is not None and per_pax > max_ref_cap + 0.01:
+                        issues.append(
+                            CheckIssue(
+                                id=next_id("bref"),
+                                category="sanity_checks",
+                                severity="warning",
+                                code="BUDGET_REFRESHMENT_CAP_EXCEEDED",
+                                title=f"Refreshment rate (RM {per_pax:,.2f}/pax) exceeds RM {max_ref_cap:,.2f}/pax cap",
+                                message=f"'{rd['desc']}' calculates to RM {per_pax:,.2f} per pax.",
+                                expected=f"<= RM {max_ref_cap:,.2f} / pax",
+                                found=f"RM {per_pax:,.2f} / pax",
+                                location=f"{tbl_loc}, Row {rd['r_idx']}",
+                                fix_steps=f"Adjust refreshment rate to <= RM {max_ref_cap:,.2f}/pax or note external sponsorship.",
+                                block_id=tbl.block_id,
+                            )
+                        )
+
+            tbl_total = stated_grand_total if stated_grand_total is not None else (qty_sum if is_unit_col_mode else direct_sum)
+            if b_kind == "income":
+                has_inc_tbl = True
+                total_inc += tbl_total
+            else:
+                has_exp_tbl = True
+                total_exp += tbl_total
+
             if rules.check_budget_numbering and item_numbers:
                 expected_seq = list(range(1, len(item_numbers) + 1))
                 if item_numbers != expected_seq:
@@ -514,6 +820,48 @@ def run_sanity_checks(
                             location=tbl_loc,
                             fix_steps="Renumber the budget items sequentially starting from 1.",
                             block_id=tbl.block_id,
+                        )
+                    )
+
+        if rules.check_budget_policy:
+            if max_tot_cap > 0 and has_exp_tbl and total_exp > max_tot_cap + 0.01:
+                issues.append(
+                    CheckIssue(
+                        id=next_id("bcap"),
+                        category="sanity_checks",
+                        severity="warning",
+                        code="BUDGET_TOTAL_CAP_EXCEEDED",
+                        title=f"Total expenditure (RM {total_exp:,.2f}) exceeds RM {max_tot_cap:,.2f} CCC cap",
+                        message=f"Total planned expenditure is RM {total_exp:,.2f}, above CCC guideline (RM {max_tot_cap:,.2f}).",
+                        expected=f"<= RM {max_tot_cap:,.2f}",
+                        found=f"RM {total_exp:,.2f}",
+                        location="Expenditure Summary",
+                        fix_steps=f"Trim total expenditure within RM {max_tot_cap:,.2f} or document external sponsorship.",
+                        block_id=budget_tables[0].block_id,
+                    )
+                )
+            if rules.check_budget_deficit and has_inc_tbl and has_exp_tbl and total_exp > total_inc + 0.01:
+                has_fund_note = bool(
+                    re.search(
+                        r"(ccc\s*(grant|fund|allocation|budget)|funded\s+by\s+ccc|sponsorship|tajaan|peruntukan\s+ccc|club\s+fund)",
+                        doc.full_text,
+                        re.IGNORECASE,
+                    )
+                )
+                if not has_fund_note:
+                    issues.append(
+                        CheckIssue(
+                            id=next_id("bdef"),
+                            category="sanity_checks",
+                            severity="warning",
+                            code="BUDGET_DEFICIT_UNEXPLAINED",
+                            title=f"Expenditure (RM {total_exp:,.2f}) exceeds Income (RM {total_inc:,.2f})",
+                            message=f"Draft shows a RM {total_exp - total_inc:,.2f} deficit with no stated CCC grant or sponsorship source.",
+                            expected="Balanced budget or stated CCC allocation / sponsor covering deficit",
+                            found=f"Expenditure RM {total_exp:,.2f} vs Income RM {total_inc:,.2f}",
+                            location="Budget Section",
+                            fix_steps="Add income/sponsorship rows or explicitly state CCC allocation covering the shortfall.",
+                            block_id=budget_tables[0].block_id,
                         )
                     )
 

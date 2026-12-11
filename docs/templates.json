@@ -1,0 +1,3183 @@
+{
+  "version": 2,
+  "updated_at": "2026-12-10T20:19:00Z",
+  "templates": [
+    {
+      "id": "hlp-standard",
+      "name": "HLP Standard Proposal Template",
+      "category": "HLP Internal",
+      "description": "Official Huffaz Leadership Program (HLP) proposal template: A4 portrait, 1.0 in margins, Times New Roman 12 pt, cover page with HLP/IIUM logos, 9 structured sections, Committee & Expenditure tables, and HLP Approval block.",
+      "filename": "HLP_Proposal_Template.docx",
+      "file_type": "docx",
+      "is_default": true,
+      "sample_available_online": true,
+      "sample_summary": {
+        "page_size": "A4",
+        "margins_in": {
+          "top": 1,
+          "bottom": 1,
+          "left": 1,
+          "right": 1
+        },
+        "body_font": "Times New Roman",
+        "body_font_size_pt": 12,
+        "cover_logos_count": 2,
+        "section_count": 9,
+        "section_titles": [
+          "INTRODUCTION & BACKGROUND OF THE PROGRAMME",
+          "OBJECTIVES OF THE PROGRAMME",
+          "IMPACT OF THE PROGRAMME (HLP SD)",
+          "DETAILS OF THE PROGRAMME",
+          "PROGRAMME TENTATIVES",
+          "COMMITTEE MEMBERS",
+          "EXPENDITURE",
+          "CONCLUSION",
+          "APPROVAL"
+        ],
+        "tables_detected": [
+          "tentative",
+          "committee",
+          "budget",
+          "approval"
+        ],
+        "signatory_roles": [
+          "Prepared by",
+          "Checked / Verified by",
+          "Approved by"
+        ],
+        "page_count_est": 1,
+        "margins_estimated": false
+      },
+      "rules": {
+        "layout_rules": {
+          "page_size": "A4",
+          "orientation": "portrait",
+          "margins": {
+            "top_in": 1,
+            "bottom_in": 1,
+            "left_in": 1,
+            "right_in": 1,
+            "tolerance_in": 0.2,
+            "enabled": true,
+            "severity": "must_fix"
+          },
+          "check_margin_consistency": true,
+          "body_font": "Times New Roman",
+          "body_font_aliases": [
+            "Times New Roman",
+            "TimesNewRoman",
+            "Times",
+            "Nimbus Roman",
+            "Liberation Serif"
+          ],
+          "body_font_size_pt": 12,
+          "body_font_size_tolerance_pt": 0.5,
+          "check_table_fonts": true,
+          "table_min_font_size_pt": 10,
+          "heading_must_be_bold": true,
+          "heading_must_be_uppercase": true,
+          "body_alignment": null,
+          "check_line_spacing": true,
+          "line_spacing": 1.15,
+          "line_spacing_tolerance": 0.25,
+          "cover_page_required": true,
+          "cover_fields_required": [
+            "Proposal On",
+            "Date",
+            "Time",
+            "Venue",
+            "Organiser"
+          ],
+          "cover_logos_min": 2,
+          "page_numbers_required": false,
+          "extraction_note": null
+        },
+        "structure_rules": {
+          "required_sections": [
+            {
+              "canonical_key": "introduction_background",
+              "display_title": "INTRODUCTION & BACKGROUND OF THE PROGRAMME",
+              "expected_number": "1",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "introduction",
+                "background",
+                "rationale",
+                "pendahuluan",
+                "latar belakang"
+              ]
+            },
+            {
+              "canonical_key": "objectives",
+              "display_title": "OBJECTIVES OF THE PROGRAMME",
+              "expected_number": "2",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "objectives",
+                "objective",
+                "aims",
+                "objektif",
+                "matlamat"
+              ]
+            },
+            {
+              "canonical_key": "impact",
+              "display_title": "IMPACT OF THE PROGRAMME (HLP SD)",
+              "expected_number": "4",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "impact",
+                "programme impact",
+                "expected outcome",
+                "expected outcomes",
+                "impak",
+                "madani"
+              ]
+            },
+            {
+              "canonical_key": "details",
+              "display_title": "DETAILS OF THE PROGRAMME",
+              "expected_number": "5",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "details of the programme",
+                "programme details",
+                "program details",
+                "butiran program",
+                "maklumat program"
+              ]
+            },
+            {
+              "canonical_key": "tentative",
+              "display_title": "PROGRAMME TENTATIVES",
+              "expected_number": "6",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "programme tentatives",
+                "programme tentative",
+                "programme schedule",
+                "tentative",
+                "schedule",
+                "tentatif",
+                "aturcara"
+              ]
+            },
+            {
+              "canonical_key": "committee",
+              "display_title": "COMMITTEE MEMBERS",
+              "expected_number": "7",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "committee members",
+                "list of committees",
+                "committee",
+                "organising committee",
+                "jawatankuasa",
+                "ahli jawatankuasa"
+              ]
+            },
+            {
+              "canonical_key": "budget",
+              "display_title": "EXPENDITURE",
+              "expected_number": "8",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "expenditure",
+                "budget implication",
+                "budget",
+                "financial",
+                "belanjawan",
+                "perbelanjaan",
+                "anggaran perbelanjaan"
+              ]
+            },
+            {
+              "canonical_key": "conclusion",
+              "display_title": "CONCLUSION",
+              "expected_number": "9",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "conclusion",
+                "penutup",
+                "kesimpulan"
+              ]
+            },
+            {
+              "canonical_key": "approval",
+              "display_title": "APPROVAL",
+              "expected_number": "10",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "approval",
+                "endorsement",
+                "pengesahan",
+                "kelulusan"
+              ]
+            }
+          ],
+          "check_section_order": true,
+          "check_section_numbering": true,
+          "required_tables": [
+            {
+              "table_type": "tentative",
+              "label": "Programme Tentative / Schedule Table",
+              "expected_columns": [
+                "TIME",
+                "TENTATIVES"
+              ],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "committee",
+              "label": "Committee Members Table",
+              "expected_columns": [
+                "No.",
+                "Name",
+                "Matric No.",
+                "Position"
+              ],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "budget",
+              "label": "Expenditure / Budget Table",
+              "expected_columns": [
+                "No.",
+                "Particular",
+                "Amount",
+                "Total"
+              ],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "approval",
+              "label": "Approval & Signatory Block",
+              "expected_columns": [],
+              "required": true,
+              "severity": "must_fix"
+            }
+          ],
+          "required_details_fields": [
+            "Name of Programme",
+            "Day",
+            "Date",
+            "Time",
+            "Venue",
+            "Speaker",
+            "Participants"
+          ],
+          "signatory_roles": [
+            {
+              "role_label": "Prepared by",
+              "aliases": [
+                "Prepared by",
+                "Prepared By",
+                "Disediakan oleh"
+              ],
+              "expected_person_hint": null,
+              "expected_title_hint": null,
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Checked / Verified by",
+              "aliases": [
+                "Checked by",
+                "Checked By",
+                "Verified by",
+                "Verified By",
+                "Disemak oleh",
+                "Disahkan oleh"
+              ],
+              "expected_person_hint": null,
+              "expected_title_hint": null,
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Approved by",
+              "aliases": [
+                "Approved by",
+                "Approved By",
+                "Diluluskan oleh"
+              ],
+              "expected_person_hint": "PROF. DR. NURUL FADZLIN BT HASBULLAH",
+              "expected_title_hint": "Head of Huffaz Leadership Programme",
+              "required": true,
+              "severity": "must_fix"
+            }
+          ],
+          "check_signatory_order": true,
+          "check_signatory_titles": true,
+          "check_signatory_dates": true,
+          "require_committee_matric_numbers": true,
+          "require_madani_script": false
+        },
+        "sanity_rules": {
+          "detect_placeholders": true,
+          "forbidden_template_phrases": [
+            "[Introduce the purpose of the proposal].",
+            "*If there is any income, please specify. If not, kindly remove this section",
+            "*make sure get the signature in order",
+            "add briefly about",
+            "the background of the programme)",
+            "write it as simply as possible",
+            "[Introduce the purpose of the proposal]"
+          ],
+          "check_budget_math": true,
+          "check_budget_numbering": true,
+          "check_date_time_consistency": true,
+          "check_matric_format": true,
+          "check_cover_details_consistency": true,
+          "check_submission_lead_time": true,
+          "min_submission_lead_days": 21,
+          "submission_lead_severity": "must_fix",
+          "check_budget_policy": true,
+          "require_budget_grand_total": true,
+          "max_refreshment_per_pax_rm": 10,
+          "max_total_budget_rm": 3000,
+          "check_budget_deficit": true
+        },
+        "verdict_thresholds": {
+          "ready_min_score": 85,
+          "minor_max_must_fix": 2
+        }
+      }
+    },
+    {
+      "id": "ccc-ccap-madani",
+      "name": "CCC-Level Proposal Format (CCAP / MADANI)",
+      "category": "CCC / CCAP",
+      "description": "Credited Co-Curricular Centre (CCC) full proposal format with justified Times New Roman 12 pt body text, MADANI S.C.R.I.P.T impact alignment, Programme Details & Schedule tables, Expenses/Fees budget tables, and CCC Director sign-off.",
+      "filename": "CCC_Proposal_Maqasid_Quran_Tafsir.docx",
+      "file_type": "docx",
+      "is_default": false,
+      "sample_available_online": true,
+      "sample_summary": {
+        "page_size": "A4",
+        "margins_in": {
+          "top": 0.78,
+          "bottom": 0.19,
+          "left": 0.59,
+          "right": 0.49
+        },
+        "body_font": "Times New Roman",
+        "body_font_size_pt": 12,
+        "cover_logos_count": 1,
+        "section_count": 10,
+        "section_titles": [
+          "INTRODUCTION",
+          "BACKGROUND OF THE PROGRAMME",
+          "OBJECTIVE OF THE PROGRAMME",
+          "PROGRAMME IMPACT",
+          "DETAILS OF THE PROGRAMME",
+          "PROGRAMME SCHEDULE",
+          "LIST OF COMMITTEES",
+          "BUDGET IMPLICATION",
+          "CONCLUSION",
+          "APPROVAL"
+        ],
+        "tables_detected": [
+          "details",
+          "tentative",
+          "committee",
+          "budget",
+          "approval"
+        ],
+        "signatory_roles": [
+          "Prepared by",
+          "Checked / Verified by",
+          "Recommended by",
+          "Recommended by",
+          "Recommended by",
+          "Approved by"
+        ],
+        "page_count_est": 9,
+        "margins_estimated": false
+      },
+      "rules": {
+        "layout_rules": {
+          "page_size": "A4",
+          "orientation": "portrait",
+          "margins": {
+            "top_in": 0.78,
+            "bottom_in": 0.19,
+            "left_in": 0.59,
+            "right_in": 0.49,
+            "tolerance_in": 0.35,
+            "enabled": true,
+            "severity": "warning"
+          },
+          "check_margin_consistency": false,
+          "body_font": "Times New Roman",
+          "body_font_aliases": [
+            "Times New Roman",
+            "TimesNewRoman",
+            "Times",
+            "Nimbus Roman",
+            "Liberation Serif"
+          ],
+          "body_font_size_pt": 12,
+          "body_font_size_tolerance_pt": 0.5,
+          "check_table_fonts": true,
+          "table_min_font_size_pt": 10,
+          "heading_must_be_bold": true,
+          "heading_must_be_uppercase": true,
+          "body_alignment": "both",
+          "check_line_spacing": true,
+          "line_spacing": 1.03,
+          "line_spacing_tolerance": 0.25,
+          "cover_page_required": true,
+          "cover_fields_required": [
+            "Proposal On"
+          ],
+          "cover_logos_min": 1,
+          "page_numbers_required": false,
+          "extraction_note": "Sample has tight/multi-section margins (min 0.19 in). Margin check defaults to Warning (\u00b10.35 in)."
+        },
+        "structure_rules": {
+          "required_sections": [
+            {
+              "canonical_key": "introduction",
+              "display_title": "INTRODUCTION",
+              "expected_number": "1",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "introduction",
+                "pendahuluan",
+                "pengenalan"
+              ]
+            },
+            {
+              "canonical_key": "background",
+              "display_title": "BACKGROUND OF THE PROGRAMME",
+              "expected_number": "2",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "background",
+                "rationale",
+                "latar belakang",
+                "rasional"
+              ]
+            },
+            {
+              "canonical_key": "objectives",
+              "display_title": "OBJECTIVE OF THE PROGRAMME",
+              "expected_number": "3",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "objectives",
+                "objective",
+                "aims",
+                "objektif",
+                "matlamat"
+              ]
+            },
+            {
+              "canonical_key": "impact",
+              "display_title": "PROGRAMME IMPACT",
+              "expected_number": "4",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "impact",
+                "programme impact",
+                "expected outcome",
+                "expected outcomes",
+                "impak",
+                "madani"
+              ]
+            },
+            {
+              "canonical_key": "details",
+              "display_title": "DETAILS OF THE PROGRAMME",
+              "expected_number": "5",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "details of the programme",
+                "programme details",
+                "program details",
+                "butiran program",
+                "maklumat program"
+              ]
+            },
+            {
+              "canonical_key": "tentative",
+              "display_title": "PROGRAMME SCHEDULE",
+              "expected_number": "6",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "programme tentatives",
+                "programme tentative",
+                "programme schedule",
+                "tentative",
+                "schedule",
+                "tentatif",
+                "aturcara"
+              ]
+            },
+            {
+              "canonical_key": "committee",
+              "display_title": "LIST OF COMMITTEES",
+              "expected_number": "7",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "committee members",
+                "list of committees",
+                "committee",
+                "organising committee",
+                "jawatankuasa",
+                "ahli jawatankuasa"
+              ]
+            },
+            {
+              "canonical_key": "budget",
+              "display_title": "BUDGET IMPLICATION",
+              "expected_number": null,
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "expenditure",
+                "budget implication",
+                "budget",
+                "financial",
+                "belanjawan",
+                "perbelanjaan",
+                "anggaran perbelanjaan"
+              ]
+            },
+            {
+              "canonical_key": "conclusion",
+              "display_title": "CONCLUSION",
+              "expected_number": "8",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "conclusion",
+                "penutup",
+                "kesimpulan"
+              ]
+            },
+            {
+              "canonical_key": "approval",
+              "display_title": "APPROVAL",
+              "expected_number": "10.0",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "approval",
+                "endorsement",
+                "pengesahan",
+                "kelulusan"
+              ]
+            }
+          ],
+          "check_section_order": true,
+          "check_section_numbering": true,
+          "required_tables": [
+            {
+              "table_type": "details",
+              "label": "Programme Details Table",
+              "expected_columns": [],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "tentative",
+              "label": "Programme Tentative / Schedule Table",
+              "expected_columns": [
+                "Session",
+                "Date",
+                "Day",
+                "Topic"
+              ],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "committee",
+              "label": "Committee Members Table",
+              "expected_columns": [
+                "Role",
+                "Name",
+                "Matric Number"
+              ],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "budget",
+              "label": "Expenditure / Budget Table",
+              "expected_columns": [
+                "NO.",
+                "PARTICULAR",
+                "QUANTITY",
+                "AMOUNT (RM)"
+              ],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "approval",
+              "label": "Approval & Signatory Block",
+              "expected_columns": [],
+              "required": true,
+              "severity": "must_fix"
+            }
+          ],
+          "required_details_fields": [
+            "Name of Programme",
+            "Date / Day",
+            "Time",
+            "Venue",
+            "Organiser",
+            "Collaborators",
+            "Speaker",
+            "Target Participants",
+            "Course Fee"
+          ],
+          "signatory_roles": [
+            {
+              "role_label": "Prepared by",
+              "aliases": [
+                "Prepared by",
+                "Prepared By",
+                "Disediakan oleh"
+              ],
+              "expected_person_hint": null,
+              "expected_title_hint": "Programme Manager of Programme",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Checked / Verified by",
+              "aliases": [
+                "Checked by",
+                "Checked By",
+                "Verified by",
+                "Verified By",
+                "Disemak oleh",
+                "Disahkan oleh"
+              ],
+              "expected_person_hint": "PROF. DR. NURUL FADZLIN BT HASBULLAH",
+              "expected_title_hint": "Head of Huffaz Leadership Programme",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Recommended by",
+              "aliases": [
+                "Recommended by",
+                "Recommended By",
+                "Supported by",
+                "Endorsed by",
+                "Disokong oleh"
+              ],
+              "expected_person_hint": "PROF. DR. SHAHRUL NA\u2019IM SIDEK",
+              "expected_title_hint": "Dean",
+              "required": false,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Recommended by",
+              "aliases": [
+                "Recommended by",
+                "Recommended By",
+                "Supported by",
+                "Endorsed by",
+                "Disokong oleh"
+              ],
+              "expected_person_hint": "NORHASLINA BINTI MOHD SHARIF",
+              "expected_title_hint": "Sen. Administrative Officer (AFU) IIUM Gombak Campus",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Recommended by",
+              "aliases": [
+                "Recommended by",
+                "Recommended By",
+                "Supported by",
+                "Endorsed by",
+                "Disokong oleh"
+              ],
+              "expected_person_hint": "FAISAL KAMAL BIN MOHAMED",
+              "expected_title_hint": "Sen. Administrative Officer (ADU) IIUM Gombak Campus",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Approved by",
+              "aliases": [
+                "Approved by",
+                "Approved By",
+                "Diluluskan oleh"
+              ],
+              "expected_person_hint": "MADAM SHAHRIZAD SA-IDUL HAJ",
+              "expected_title_hint": "Director of Credited Co-Curricular Centre (CCC), International Islamic University Malaysia (IIUM)",
+              "required": true,
+              "severity": "must_fix"
+            }
+          ],
+          "check_signatory_order": true,
+          "check_signatory_titles": true,
+          "check_signatory_dates": true,
+          "require_committee_matric_numbers": true,
+          "require_madani_script": true
+        },
+        "sanity_rules": {
+          "detect_placeholders": true,
+          "forbidden_template_phrases": [],
+          "check_budget_math": true,
+          "check_budget_numbering": true,
+          "check_date_time_consistency": true,
+          "check_matric_format": true,
+          "check_cover_details_consistency": true,
+          "check_submission_lead_time": true,
+          "min_submission_lead_days": 21,
+          "submission_lead_severity": "must_fix",
+          "check_budget_policy": true,
+          "require_budget_grand_total": true,
+          "max_refreshment_per_pax_rm": 10,
+          "max_total_budget_rm": 3000,
+          "check_budget_deficit": true
+        },
+        "verdict_thresholds": {
+          "ready_min_score": 85,
+          "minor_max_must_fix": 2
+        }
+      }
+    }
+  ],
+  "demos": {
+    "hlp-standard": {
+      "template_id": "hlp-standard",
+      "filename": "HLP_Proposal_Template.docx",
+      "parsed_doc": {
+        "file_type": "docx",
+        "filename": "HLP_Proposal_Template.docx",
+        "page_count_est": 1,
+        "pages": [
+          {
+            "width_mm": 210.01,
+            "height_mm": 297,
+            "orientation": "portrait",
+            "margin_top_in": 1,
+            "margin_bottom_in": 1,
+            "margin_left_in": 1,
+            "margin_right_in": 1,
+            "section_count": 1,
+            "margins_consistent": true,
+            "margins_estimated": false
+          }
+        ],
+        "primary_page": {
+          "width_mm": 210.01,
+          "height_mm": 297,
+          "orientation": "portrait",
+          "margin_top_in": 1,
+          "margin_bottom_in": 1,
+          "margin_left_in": 1,
+          "margin_right_in": 1,
+          "section_count": 1,
+          "margins_consistent": true,
+          "margins_estimated": false
+        },
+        "dominant_body_font": "Times New Roman",
+        "dominant_body_size_pt": 12,
+        "dominant_body_alignment": null,
+        "dominant_line_spacing": 1.15,
+        "font_distribution": {
+          "Times New Roman": 17
+        },
+        "size_distribution": {
+          "12": 17
+        },
+        "cover_page_detected": true,
+        "cover_fields": {
+          "Proposal On": "____________________________",
+          "Date": "_______________",
+          "Time": "________________",
+          "Venue": "____________________",
+          "Organiser": "___________________"
+        },
+        "first_page_image_count": 2,
+        "total_image_count": 2,
+        "has_header_text": false,
+        "has_footer_text": false,
+        "has_page_numbers": false,
+        "header_image_count": 0,
+        "headings": [
+          {
+            "block_id": "b-14",
+            "raw_text": "1.INTRODUCTION & BACKGROUND OF THE PROGRAMME (add briefly about",
+            "clean_title": "INTRODUCTION & BACKGROUND OF THE PROGRAMME",
+            "canonical_key": "introduction_background",
+            "number_prefix": "1",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-18",
+            "raw_text": "2.OBJECTIVES OF THE PROGRAMME",
+            "clean_title": "OBJECTIVES OF THE PROGRAMME",
+            "canonical_key": "objectives",
+            "number_prefix": "2",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-22",
+            "raw_text": "4.IMPACT OF THE PROGRAMME (HLP SD) - write it as simply as possible",
+            "clean_title": "IMPACT OF THE PROGRAMME (HLP SD)",
+            "canonical_key": "impact",
+            "number_prefix": "4",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": false,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-26",
+            "raw_text": "5.DETAILS OF THE PROGRAMME",
+            "clean_title": "DETAILS OF THE PROGRAMME",
+            "canonical_key": "details",
+            "number_prefix": "5",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-34",
+            "raw_text": "6.PROGRAMME TENTATIVES",
+            "clean_title": "PROGRAMME TENTATIVES",
+            "canonical_key": "tentative",
+            "number_prefix": "6",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-37",
+            "raw_text": "7. COMMITTEE MEMBERS",
+            "clean_title": "COMMITTEE MEMBERS",
+            "canonical_key": "committee",
+            "number_prefix": "7",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-39",
+            "raw_text": "8.EXPENDITURE",
+            "clean_title": "EXPENDITURE",
+            "canonical_key": "budget",
+            "number_prefix": "8",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-42",
+            "raw_text": "9.CONCLUSION",
+            "clean_title": "CONCLUSION",
+            "canonical_key": "conclusion",
+            "number_prefix": "9",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-44",
+            "raw_text": "10.APPROVAL",
+            "clean_title": "APPROVAL",
+            "canonical_key": "approval",
+            "number_prefix": "10",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          }
+        ],
+        "tables": [
+          {
+            "block_id": "b-36",
+            "table_type": "tentative",
+            "heading_context": "PROGRAMME TENTATIVES",
+            "headers": [
+              "TIME",
+              "TENTATIVES"
+            ],
+            "rows": [
+              [
+                "TIME",
+                "TENTATIVES"
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 1,
+            "prev_paragraph_context": "Date:",
+            "font_distribution": {
+              "Times New Roman": 14
+            },
+            "size_distribution": {
+              "12.0": 14
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 14
+          },
+          {
+            "block_id": "b-38",
+            "table_type": "committee",
+            "heading_context": "COMMITTEE MEMBERS",
+            "headers": [
+              "No.",
+              "Name",
+              "Matric No.",
+              "Position"
+            ],
+            "rows": [
+              [
+                "No.",
+                "Name",
+                "Matric No.",
+                "Position"
+              ],
+              [
+                "1.",
+                "",
+                "",
+                "Program Manager"
+              ],
+              [
+                "2.",
+                "",
+                "",
+                "Assistant Program Manager"
+              ],
+              [
+                "3.",
+                "",
+                "",
+                "Secretary"
+              ],
+              [
+                "4.",
+                "",
+                "",
+                "Financial Controller"
+              ],
+              [
+                "5.",
+                "",
+                "",
+                "Program Coordinator"
+              ],
+              [
+                "6.",
+                "",
+                "",
+                "Assistant Program Coordinator"
+              ],
+              [
+                "",
+                "",
+                "",
+                ""
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 1,
+            "prev_paragraph_context": "7. COMMITTEE MEMBERS",
+            "font_distribution": {
+              "Times New Roman": 154
+            },
+            "size_distribution": {
+              "12.0": 154
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 154
+          },
+          {
+            "block_id": "b-40",
+            "table_type": "budget",
+            "heading_context": "EXPENDITURE",
+            "headers": [
+              "No.",
+              "Particular",
+              "Amount",
+              "Total"
+            ],
+            "rows": [
+              [
+                "No.",
+                "Particular",
+                "Amount",
+                "Total"
+              ],
+              [
+                "1.",
+                "",
+                "",
+                ""
+              ],
+              [
+                "2.",
+                "",
+                "",
+                ""
+              ],
+              [
+                "Total",
+                ""
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 1,
+            "prev_paragraph_context": "8.EXPENDITURE",
+            "budget_kind": "expenditure",
+            "font_distribution": {
+              "Times New Roman": 33
+            },
+            "size_distribution": {
+              "12.0": 33
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 33
+          },
+          {
+            "block_id": "b-45",
+            "table_type": "approval",
+            "heading_context": "APPROVAL",
+            "headers": [
+              "Prepared by: / (NAME) / [Position] / Huffaz Leadership Programme / Date:",
+              "Checked by: / (NAME) / [Position] / Huffaz Leadership Programme / Date:"
+            ],
+            "rows": [
+              [
+                "Prepared by: / (NAME) / [Position] / Huffaz Leadership Programme / Date:",
+                "Checked by: / (NAME) / [Position] / Huffaz Leadership Programme / Date:"
+              ],
+              [
+                "Approved by: / (PROF. DR. NURUL FADZLIN BT HASBULLAH) / Head of Huffaz Leadership Programme / Date:"
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 1,
+            "prev_paragraph_context": "10.APPROVAL",
+            "font_distribution": {
+              "Times New Roman": 242
+            },
+            "size_distribution": {
+              "12.0": 242
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 242
+          }
+        ],
+        "blocks": [
+          {
+            "block_id": "b-0",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "[2 logo/image(s)]",
+            "font_family": "Arial",
+            "font_size_pt": 11,
+            "line_spacing": 1.15,
+            "image_count": 2
+          },
+          {
+            "block_id": "b-1",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "Proposal On:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-2",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "____________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-3",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "Date:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-4",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "_______________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-5",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "Time:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-6",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-7",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "Venue:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-8",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "____________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-9",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "Organiser:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-10",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "___________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 15,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-11",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "PROPOSAL ON",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-12",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "_________:____________________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "alignment": "center",
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-13",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-14",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "1.INTRODUCTION & BACKGROUND OF THE PROGRAMME (add briefly about",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-15",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "the background of the programme)",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-16",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "[Introduce the purpose of the proposal].",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-17",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "HLP is designed to nurture future leaders among Huffaz by integrating Quranic memorization with leadership training. Through tasmi\u2019 sessions, mentorship, and leadership workshops, the program equips students with spiritual, intellectual, and practical leadership skills. Open to first-year students with at least three juz\u2019 memorized, HLP aims to develop well-rounded leaders who uphold Islamic values in their personal and professional lives.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-18",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "2.OBJECTIVES OF THE PROGRAMME",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-19",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "1._____________________________________________________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-20",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "2._____________________________________________________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-21",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "3._____________________________________________________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-22",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "4.IMPACT OF THE PROGRAMME (HLP SD) - write it as simply as possible",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-23",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "1._____________________________________________________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-24",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "2._____________________________________________________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-25",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "3._____________________________________________________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-26",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "5.DETAILS OF THE PROGRAMME",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-27",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Name of Programme:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-28",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Day:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-29",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Date:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-30",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Time:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-31",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Venue:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-32",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Speaker:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-33",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Participants:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-34",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "6.PROGRAMME TENTATIVES",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-35",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Date:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-36",
+            "kind": "table",
+            "page_hint": 1,
+            "text": "",
+            "table_type": "tentative",
+            "rows": [
+              [
+                "TIME",
+                "TENTATIVES"
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ],
+              [
+                "",
+                ""
+              ]
+            ]
+          },
+          {
+            "block_id": "b-37",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "7. COMMITTEE MEMBERS",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-38",
+            "kind": "table",
+            "page_hint": 1,
+            "text": "",
+            "table_type": "committee",
+            "rows": [
+              [
+                "No.",
+                "Name",
+                "Matric No.",
+                "Position"
+              ],
+              [
+                "1.",
+                "",
+                "",
+                "Program Manager"
+              ],
+              [
+                "2.",
+                "",
+                "",
+                "Assistant Program Manager"
+              ],
+              [
+                "3.",
+                "",
+                "",
+                "Secretary"
+              ],
+              [
+                "4.",
+                "",
+                "",
+                "Financial Controller"
+              ],
+              [
+                "5.",
+                "",
+                "",
+                "Program Coordinator"
+              ],
+              [
+                "6.",
+                "",
+                "",
+                "Assistant Program Coordinator"
+              ],
+              [
+                "",
+                "",
+                "",
+                ""
+              ]
+            ]
+          },
+          {
+            "block_id": "b-39",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "8.EXPENDITURE",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-40",
+            "kind": "table",
+            "page_hint": 1,
+            "text": "",
+            "table_type": "budget",
+            "rows": [
+              [
+                "No.",
+                "Particular",
+                "Amount",
+                "Total"
+              ],
+              [
+                "1.",
+                "",
+                "",
+                ""
+              ],
+              [
+                "2.",
+                "",
+                "",
+                ""
+              ],
+              [
+                "Total",
+                ""
+              ]
+            ]
+          },
+          {
+            "block_id": "b-41",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "*If there is any income, please specify. If not, kindly remove this section",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-42",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "9.CONCLUSION",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-43",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "________________________________________________________________________________________________________________________________________________________________________________________________________________________",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-44",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "10.APPROVAL",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true,
+            "line_spacing": 1.15
+          },
+          {
+            "block_id": "b-45",
+            "kind": "table",
+            "page_hint": 1,
+            "text": "",
+            "table_type": "approval",
+            "rows": [
+              [
+                "Prepared by: / (NAME) / [Position] / Huffaz Leadership Programme / Date:",
+                "Checked by: / (NAME) / [Position] / Huffaz Leadership Programme / Date:"
+              ],
+              [
+                "Approved by: / (PROF. DR. NURUL FADZLIN BT HASBULLAH) / Head of Huffaz Leadership Programme / Date:"
+              ]
+            ]
+          },
+          {
+            "block_id": "b-46",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "*make sure get the signature in order",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.15
+          }
+        ],
+        "template_notes_found": [
+          "[Introduce the purpose of the proposal].",
+          "*If there is any income, please specify. If not, kindly remove this section",
+          "*make sure get the signature in order"
+        ]
+      }
+    },
+    "ccc-ccap-madani": {
+      "template_id": "ccc-ccap-madani",
+      "filename": "CCC_Proposal_Maqasid_Quran_Tafsir.docx",
+      "parsed_doc": {
+        "file_type": "docx",
+        "filename": "CCC_Proposal_Maqasid_Quran_Tafsir.docx",
+        "page_count_est": 9,
+        "pages": [
+          {
+            "width_mm": 210.43,
+            "height_mm": 297.22,
+            "orientation": "portrait",
+            "margin_top_in": 0.53,
+            "margin_bottom_in": 0.19,
+            "margin_left_in": 0.59,
+            "margin_right_in": 0.49,
+            "section_count": 1,
+            "margins_consistent": true,
+            "margins_estimated": false
+          },
+          {
+            "width_mm": 210.43,
+            "height_mm": 297.22,
+            "orientation": "portrait",
+            "margin_top_in": 0.78,
+            "margin_bottom_in": 0.19,
+            "margin_left_in": 0.59,
+            "margin_right_in": 0.49,
+            "section_count": 1,
+            "margins_consistent": true,
+            "margins_estimated": false
+          },
+          {
+            "width_mm": 210.43,
+            "height_mm": 297.22,
+            "orientation": "portrait",
+            "margin_top_in": 0.36,
+            "margin_bottom_in": 1.14,
+            "margin_left_in": 0.59,
+            "margin_right_in": 0.49,
+            "section_count": 1,
+            "margins_consistent": true,
+            "margins_estimated": false
+          },
+          {
+            "width_mm": 210.43,
+            "height_mm": 297.22,
+            "orientation": "portrait",
+            "margin_top_in": 0.39,
+            "margin_bottom_in": 0.19,
+            "margin_left_in": 0.59,
+            "margin_right_in": 0.49,
+            "section_count": 1,
+            "margins_consistent": true,
+            "margins_estimated": false
+          },
+          {
+            "width_mm": 210.43,
+            "height_mm": 297.22,
+            "orientation": "portrait",
+            "margin_top_in": 0.36,
+            "margin_bottom_in": 0.19,
+            "margin_left_in": 0.59,
+            "margin_right_in": 0.49,
+            "section_count": 1,
+            "margins_consistent": true,
+            "margins_estimated": false
+          },
+          {
+            "width_mm": 210.43,
+            "height_mm": 297.22,
+            "orientation": "portrait",
+            "margin_top_in": 0.36,
+            "margin_bottom_in": 0.19,
+            "margin_left_in": 0.59,
+            "margin_right_in": 0.49,
+            "section_count": 1,
+            "margins_consistent": true,
+            "margins_estimated": false
+          },
+          {
+            "width_mm": 210.43,
+            "height_mm": 297.22,
+            "orientation": "portrait",
+            "margin_top_in": 0.39,
+            "margin_bottom_in": 0.19,
+            "margin_left_in": 0.59,
+            "margin_right_in": 0.49,
+            "section_count": 1,
+            "margins_consistent": true,
+            "margins_estimated": false
+          }
+        ],
+        "primary_page": {
+          "width_mm": 210.43,
+          "height_mm": 297.22,
+          "orientation": "portrait",
+          "margin_top_in": 0.78,
+          "margin_bottom_in": 0.19,
+          "margin_left_in": 0.59,
+          "margin_right_in": 0.49,
+          "section_count": 7,
+          "margins_consistent": false,
+          "margins_estimated": false
+        },
+        "dominant_body_font": "Times New Roman",
+        "dominant_body_size_pt": 12,
+        "dominant_body_alignment": "both",
+        "dominant_line_spacing": 1.03,
+        "font_distribution": {
+          "Times New Roman": 24
+        },
+        "size_distribution": {
+          "12": 23,
+          "13": 1
+        },
+        "cover_page_detected": true,
+        "cover_fields": {
+          "Proposal On": "QURANIC JOURNEY:"
+        },
+        "first_page_image_count": 1,
+        "total_image_count": 1,
+        "has_header_text": false,
+        "has_footer_text": false,
+        "has_page_numbers": false,
+        "header_image_count": 0,
+        "headings": [
+          {
+            "block_id": "b-4",
+            "raw_text": "1. INTRODUCTION",
+            "clean_title": "INTRODUCTION",
+            "canonical_key": "introduction",
+            "number_prefix": "1",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-8",
+            "raw_text": "2. BACKGROUND OF THE PROGRAMME",
+            "clean_title": "BACKGROUND OF THE PROGRAMME",
+            "canonical_key": "background",
+            "number_prefix": "2",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-12",
+            "raw_text": "3. OBJECTIVE OF THE PROGRAMME",
+            "clean_title": "OBJECTIVE OF THE PROGRAMME",
+            "canonical_key": "objectives",
+            "number_prefix": "3",
+            "level": 1,
+            "page_hint": 1,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-18",
+            "raw_text": "4. PROGRAMME IMPACT",
+            "clean_title": "PROGRAMME IMPACT",
+            "canonical_key": "impact",
+            "number_prefix": "4",
+            "level": 1,
+            "page_hint": 2,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-19",
+            "raw_text": "Aligned with IIUM Mission, Vision and relevant MADANI S.C.R.I.P.T Elements:",
+            "clean_title": "Aligned with IIUM Mission, Vision and relevant MADANI S.C.R.I.P.T Elements",
+            "canonical_key": "impact",
+            "number_prefix": null,
+            "level": 2,
+            "page_hint": 2,
+            "is_bold": true,
+            "is_uppercase": false,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-26",
+            "raw_text": "5. DETAILS OF THE PROGRAMME",
+            "clean_title": "DETAILS OF THE PROGRAMME",
+            "canonical_key": "details",
+            "number_prefix": "5",
+            "level": 1,
+            "page_hint": 3,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-28",
+            "raw_text": "6. PROGRAMME SCHEDULE",
+            "clean_title": "PROGRAMME SCHEDULE",
+            "canonical_key": "tentative",
+            "number_prefix": "6",
+            "level": 1,
+            "page_hint": 4,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-31",
+            "raw_text": "7. LIST OF COMMITTEES",
+            "clean_title": "LIST OF COMMITTEES",
+            "canonical_key": "committee",
+            "number_prefix": "7",
+            "level": 1,
+            "page_hint": 5,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-33",
+            "raw_text": "BUDGET IMPLICATION",
+            "clean_title": "BUDGET IMPLICATION",
+            "canonical_key": "budget",
+            "number_prefix": null,
+            "level": 1,
+            "page_hint": 5,
+            "is_bold": false,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-34",
+            "raw_text": "Expenses:",
+            "clean_title": "Expenses",
+            "canonical_key": "expenses",
+            "number_prefix": null,
+            "level": 2,
+            "page_hint": 6,
+            "is_bold": true,
+            "is_uppercase": false,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-36",
+            "raw_text": "Fees:",
+            "clean_title": "Fees",
+            "canonical_key": "fees",
+            "number_prefix": null,
+            "level": 2,
+            "page_hint": 6,
+            "is_bold": true,
+            "is_uppercase": false,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-39",
+            "raw_text": "8. CONCLUSION",
+            "clean_title": "CONCLUSION",
+            "canonical_key": "conclusion",
+            "number_prefix": "8",
+            "level": 1,
+            "page_hint": 6,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-44",
+            "raw_text": "10.0 APPROVAL",
+            "clean_title": "APPROVAL",
+            "canonical_key": "approval",
+            "number_prefix": "10.0",
+            "level": 1,
+            "page_hint": 8,
+            "is_bold": true,
+            "is_uppercase": true,
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          }
+        ],
+        "tables": [
+          {
+            "block_id": "b-27",
+            "table_type": "details",
+            "heading_context": "DETAILS OF THE PROGRAMME",
+            "headers": [
+              "Name of Programme",
+              "Quranic Journey: Course on the Seven Long Surahs through the Lens of Maqasid al-Quran"
+            ],
+            "rows": [
+              [
+                "Name of Programme",
+                "Quranic Journey: Course on the Seven Long Surahs through the Lens of Maqasid al-Quran"
+              ],
+              [
+                "Date / Day",
+                "8 September 2026 \u2013 29 December 2026 / Every Tuesday (15 Sessions)"
+              ],
+              [
+                "Time",
+                "8:00 PM \u2013 10:00 PM"
+              ],
+              [
+                "Venue",
+                "International Islamic University Malaysia (IIUM) \u2014 Hybrid (Physical & Online)"
+              ],
+              [
+                "Organiser",
+                "Huffaz Leadership Program"
+              ],
+              [
+                "Collaborators",
+                "IIUM Academy and Centre for Postgraduate Studies"
+              ],
+              [
+                "Speaker",
+                "Professor Dr. Jasser Auda, Professor Fellow of IIUM"
+              ],
+              [
+                "Target Participants",
+                "50 participants from IIUM Students, Staff, Alumni, and 25 Participant Members of the Public"
+              ],
+              [
+                "Course Fee",
+                "RM50 (IIUM Students/Staff) | RM200 (External Participants) | / First 50 IIUM students/staff \u2014 Complimentary (they have to pay deposit of RM50 and will be returned if achieved 80% attendance)"
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 4,
+            "prev_paragraph_context": "5. DETAILS OF THE PROGRAMME",
+            "font_distribution": {
+              "Times New Roman": 744
+            },
+            "size_distribution": {
+              "12.0": 744
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 744
+          },
+          {
+            "block_id": "b-29",
+            "table_type": "tentative",
+            "heading_context": "PROGRAMME SCHEDULE",
+            "headers": [
+              "Session",
+              "Date",
+              "Day",
+              "Topic"
+            ],
+            "rows": [
+              [
+                "Session",
+                "Date",
+                "Day",
+                "Topic"
+              ],
+              [
+                "1",
+                "8 Sept 2026",
+                "Tuesday",
+                "Introduction to the Seven Long Surahs & Maqasid al-Quran"
+              ],
+              [
+                "2",
+                "15 Sept 2026",
+                "Tuesday",
+                "Surah Al-Baqarah \u2014 Part 1"
+              ],
+              [
+                "\u2014",
+                "22 Sept 2026",
+                "Tuesday",
+                "No Session"
+              ],
+              [
+                "3",
+                "29 Sept 2026",
+                "Tuesday",
+                "Surah Al-Baqarah \u2014 Part 2"
+              ],
+              [
+                "4",
+                "6 Oct 2026",
+                "Tuesday",
+                "Surah Ali 'Imran \u2014 Part 1"
+              ],
+              [
+                "5",
+                "13 Oct 2026",
+                "Tuesday",
+                "Surah Ali 'Imran \u2014 Part 2"
+              ],
+              [
+                "6",
+                "20 Oct 2026",
+                "Tuesday",
+                "Surah An-Nisa' \u2014 Part 1"
+              ],
+              [
+                "7",
+                "27 Oct 2026",
+                "Tuesday",
+                "Surah An-Nisa' \u2014 Part 2"
+              ],
+              [
+                "8",
+                "3 Nov 2026",
+                "Tuesday",
+                "Surah Al-Ma'idah \u2014 Part 1"
+              ],
+              [
+                "9",
+                "10 Nov 2026",
+                "Tuesday",
+                "Surah Al-Ma'idah \u2014 Part 2"
+              ],
+              [
+                "10",
+                "17 Nov 2026",
+                "Tuesday",
+                "Surah Al-An'am \u2014 Part 1"
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 4,
+            "prev_paragraph_context": "6. PROGRAMME SCHEDULE",
+            "font_distribution": {
+              "Times New Roman": 515
+            },
+            "size_distribution": {
+              "12.0": 515
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 515
+          },
+          {
+            "block_id": "b-30",
+            "table_type": "tentative",
+            "heading_context": "PROGRAMME SCHEDULE",
+            "headers": [
+              "11",
+              "24 Nov 2026",
+              "Tuesday",
+              "Surah Al-An'am \u2014 Part 2"
+            ],
+            "rows": [
+              [
+                "11",
+                "24 Nov 2026",
+                "Tuesday",
+                "Surah Al-An'am \u2014 Part 2"
+              ],
+              [
+                "-",
+                "1 Dec 2026",
+                "Tuesday",
+                "No Session"
+              ],
+              [
+                "12",
+                "8 Dec 2026",
+                "Tuesday",
+                "Surah Al-A\u2019raaf \u2013 Part 1"
+              ],
+              [
+                "13",
+                "15 Dec 2026",
+                "Tuesday",
+                "Surah Al-A\u2019raaf\u2013 Part 2"
+              ],
+              [
+                "14",
+                "22 Dec 2026",
+                "Tuesday",
+                "Surah Al-Anfal"
+              ],
+              [
+                "15",
+                "29 Dec 2026",
+                "Tuesday",
+                "Surah At-Tawbah & Closing Reflection"
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 5,
+            "prev_paragraph_context": "",
+            "font_distribution": {
+              "Times New Roman": 247
+            },
+            "size_distribution": {
+              "12.0": 247
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 247
+          },
+          {
+            "block_id": "b-32",
+            "table_type": "committee",
+            "heading_context": "LIST OF COMMITTEES",
+            "headers": [
+              "Role",
+              "Name",
+              "Matric Number"
+            ],
+            "rows": [
+              [
+                "Role",
+                "Name",
+                "Matric Number"
+              ],
+              [
+                "Programme Manager",
+                "MUHAMMAD AMIRUL BIN HASSAN",
+                "2310001"
+              ],
+              [
+                "Asst. Programme Manager",
+                "AHMAD FARIS BIN ZULKIFLI",
+                "2310002"
+              ],
+              [
+                "Secretary",
+                "NURUL IZZAH BINTI RAHMAN",
+                "2310003"
+              ],
+              [
+                "Treasurer",
+                "LUQMAN HAKIM BIN ISMAIL",
+                "2310004"
+              ],
+              [
+                "Programme Coordinator",
+                "AISYAH HUMAIRA BINTI AZIZ",
+                "2310005"
+              ],
+              [
+                "Preparation and Technical",
+                "DANIAL HAKIM BIN RAZAK",
+                "2310006"
+              ],
+              [
+                "Special Tasks",
+                "SAFIYYAH BINTI MANSOR",
+                "2310007"
+              ],
+              [
+                "Special Tasks",
+                "FATIMAH ZAHRA BINTI YUSOF",
+                "2310008"
+              ],
+              [
+                "Public Relations",
+                "MARYAM SOFEA BINTI OMAR",
+                "2310009"
+              ],
+              [
+                "Public Relations",
+                "HANA SYAFIQAH BINTI ROSLI",
+                "2310010"
+              ],
+              [
+                "Multimedia",
+                "ADAM HARITH BIN KAMARUL",
+                "2310011"
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 5,
+            "prev_paragraph_context": "7. LIST OF COMMITTEES",
+            "font_distribution": {
+              "Times New Roman": 531
+            },
+            "size_distribution": {
+              "12.0": 531
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 531
+          },
+          {
+            "block_id": "b-35",
+            "table_type": "budget",
+            "heading_context": "BUDGET IMPLICATION",
+            "headers": [
+              "NO.",
+              "PARTICULAR",
+              "QUANTITY",
+              "AMOUNT (RM)"
+            ],
+            "rows": [
+              [
+                "NO.",
+                "PARTICULAR",
+                "QUANTITY",
+                "AMOUNT (RM)"
+              ],
+              [
+                "3.",
+                "Printing Poster Promotion",
+                "50",
+                "RM 2.00"
+              ],
+              [
+                "4.",
+                "Refreshments",
+                "5",
+                "RM 10.00"
+              ],
+              [
+                "",
+                "TOTAL",
+                "RM 150.00"
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 6,
+            "prev_paragraph_context": "Expenses:",
+            "budget_kind": "expenditure",
+            "font_distribution": {
+              "Times New Roman": 105
+            },
+            "size_distribution": {
+              "12.0": 105
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 105
+          },
+          {
+            "block_id": "b-37",
+            "table_type": "budget",
+            "heading_context": "BUDGET IMPLICATION",
+            "headers": [
+              "NO.",
+              "PARTICULAR",
+              "AMOUNT (RM)"
+            ],
+            "rows": [
+              [
+                "NO.",
+                "PARTICULAR",
+                "AMOUNT (RM)"
+              ],
+              [
+                "1.",
+                "Course Registration Fees (IIUM Students/Staff @ RM50) X 20 Pax",
+                "RM 200.00"
+              ],
+              [
+                "2.",
+                "Course Registration Fees (External Participants @ RM200) X 25 Pax",
+                "RM 5000.00"
+              ],
+              [
+                "",
+                "TOTAL",
+                "RM 5200.00"
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 6,
+            "prev_paragraph_context": "Fees:",
+            "budget_kind": "income",
+            "font_distribution": {
+              "Times New Roman": 189
+            },
+            "size_distribution": {
+              "12.0": 189
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 189
+          },
+          {
+            "block_id": "b-45",
+            "table_type": "approval",
+            "heading_context": "APPROVAL",
+            "headers": [
+              "Prepared By: / MUHAMMAD AMIRUL BIN HASSAN / (Programme Manager of Programme) / Date:12/6/2026",
+              "Verified By: / PROF. DR. NURUL FADZLIN BT HASBULLAH / (Head of Huffaz Leadership Programme) / Date: 12/6/2026"
+            ],
+            "rows": [
+              [
+                "Prepared By: / MUHAMMAD AMIRUL BIN HASSAN / (Programme Manager of Programme) / Date:12/6/2026",
+                "Verified By: / PROF. DR. NURUL FADZLIN BT HASBULLAH / (Head of Huffaz Leadership Programme) / Date: 12/6/2026"
+              ],
+              [
+                "Recommended by : / PROF. DR. SHAHRUL NA\u2019IM SIDEK / Dean / Centre of Postgraduate Studies / Date : 22/6/2026",
+                "Recommended by : / NORHASLINA BINTI MOHD SHARIF / Sen. Administrative Officer (AFU) IIUM Gombak Campus / CREDITED CO-CURRICULAR CENTRE / Date:"
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 8,
+            "prev_paragraph_context": "10.0 APPROVAL",
+            "font_distribution": {
+              "Times New Roman": 451
+            },
+            "size_distribution": {
+              "12.0": 451
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 451
+          },
+          {
+            "block_id": "b-46",
+            "table_type": "approval",
+            "heading_context": "APPROVAL",
+            "headers": [
+              "Recommended By: / FAISAL KAMAL BIN MOHAMED / Sen. Administrative Officer (ADU) IIUM Gombak Campus / CREDITED CO-CURRICULAR CENTRE / Date:",
+              "Approved By: / MADAM SHAHRIZAD SA-IDUL HAJ / Director of Credited Co-Curricular Centre (CCC), International Islamic University Malaysia (IIUM) Date:"
+            ],
+            "rows": [
+              [
+                "Recommended By: / FAISAL KAMAL BIN MOHAMED / Sen. Administrative Officer (ADU) IIUM Gombak Campus / CREDITED CO-CURRICULAR CENTRE / Date:",
+                "Approved By: / MADAM SHAHRIZAD SA-IDUL HAJ / Director of Credited Co-Curricular Centre (CCC), International Islamic University Malaysia (IIUM) Date:"
+              ],
+              [
+                ""
+              ]
+            ],
+            "has_images": false,
+            "page_hint": 9,
+            "prev_paragraph_context": "",
+            "font_distribution": {
+              "Times New Roman": 285
+            },
+            "size_distribution": {
+              "12.0": 285
+            },
+            "dominant_font": "Times New Roman",
+            "dominant_size_pt": 12,
+            "total_font_chars": 285
+          }
+        ],
+        "blocks": [
+          {
+            "block_id": "b-0",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "[1 logo/image(s)]",
+            "font_family": "Times New Roman",
+            "font_size_pt": 11,
+            "image_count": 1
+          },
+          {
+            "block_id": "b-1",
+            "kind": "cover_field",
+            "page_hint": 1,
+            "text": "PROPOSAL ON QURANIC JOURNEY:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 14,
+            "is_bold": true,
+            "alignment": "center",
+            "line_spacing": 1.11
+          },
+          {
+            "block_id": "b-2",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Course on the Seven Long Surahs through the Lens of Maqasid al-Quran",
+            "font_family": "Times New Roman",
+            "font_size_pt": 13,
+            "is_bold": true,
+            "alignment": "center"
+          },
+          {
+            "block_id": "b-3",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "Advancing Qur'anic Understanding through Maqasid-Based Scholarship",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "center"
+          },
+          {
+            "block_id": "b-4",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "1. INTRODUCTION",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-5",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "The objective of this proposal is to seek approval from the Credited Co-Curricular Approval Programme (CCAP) members towards the organisation of a structured academic course entitled Quranic Journey: Course on the Seven Long Surahs through the Lens of Maqasid al-Quran. This course is designed to facilitate in-depth engagement with the Sab' Tiw\u0101l (the Seven Long Surahs) through the analytical and objectives-based framework of Maqasid al-Quran.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-6",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "The Qur'an represents the primary source of guidance for individual conduct and societal development. Among its chapters, the Sab' Tiw\u0101l stand out for their comprehensive treatment of faith, legislation, ethics, governance, and communal responsibility. Meaningful engagement with these surahs requires an approach that moves beyond literal interpretation towards an appreciation of their higher purposes and ethical objectives.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-7",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "This programme is organised by the Huffaz Leadership Program in collaboration with IIUM Academy and the Centre for Postgraduate Studies. Through this collaborative initiative, the course seeks to integrate Qur'anic scholarship with contemporary Maqasid-based analysis, enabling participants to develop a principled, holistic, and contextually relevant understanding of the Qur'an.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-8",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "2. BACKGROUND OF THE PROGRAMME",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-9",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "The Huffaz Leadership Program is a structured tarbiyyah and leadership initiative established to nurture Qur'an-guided, ethically grounded, and intellectually capable Huffaz youth at the International Islamic University Malaysia (IIUM). Recognising the need for a deeper, objectives-oriented approach to Qur'anic studies, the programme has initiated this course in collaboration with prominent scholars and institutional partners.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-10",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "The course, delivered under the scholarly guidance of Professor Dr. Jasser Auda, a globally recognised authority in Maqasid al-Shariah and Maqasid al-Quran, aims to provide participants with a rigorous and structured engagement with the Seven Long Surahs. The programme aligns with IIUM's mission of integrating revealed knowledge with human sciences and contemporary realities, and is designed to strengthen Qur'anic literacy and ethical reasoning among the IIUM community and beyond.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-11",
+            "kind": "paragraph",
+            "page_hint": 1,
+            "text": "The programme is structured across 15 weekly sessions conducted in a hybrid format, ensuring accessibility to a wide range of participants both on-campus and online.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-12",
+            "kind": "heading",
+            "page_hint": 1,
+            "text": "3. OBJECTIVE OF THE PROGRAMME",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-13",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "The objectives of the programme are as follows:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-14",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "To facilitate a comprehensive understanding of the thematic structure and key messages of the first seven long surahs (Sab' Tiw\u0101l) of the Qur'an.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-15",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "To analyse Qur'anic guidance through the framework of Maqasid al-Quran, emphasising higher objectives and ethical purposes.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-16",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "To cultivate critical, reflective, and objectives-oriented engagement with the Qur'an among IIUM students and the wider community.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-17",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "To generate income for Huffaz Leadership Program in sustaining their activities",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12
+          },
+          {
+            "block_id": "b-18",
+            "kind": "heading",
+            "page_hint": 2,
+            "text": "4. PROGRAMME IMPACT",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-19",
+            "kind": "heading",
+            "page_hint": 2,
+            "text": "Aligned with IIUM Mission, Vision and relevant MADANI S.C.R.I.P.T Elements:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-20",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "S \u2013 Sustainability: The course establishes a sustainable model of Qur'anic education through structured, long-term weekly engagement with credible scholarship, ensuring lasting impact on participants' Qur'anic literacy and ethical reasoning.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-21",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "C \u2013 Care and Compassion: By grounding participants in the higher objectives of the Qur'an, the programme fosters a community of empathetic and compassionate individuals guided by Qur'anic values in their interactions with others and society.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-22",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "R \u2013 Respect: The course encourages respectful intellectual discourse and appreciation of diverse perspectives within the Islamic scholarly tradition, cultivating mutual respect among participants of varied backgrounds.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-23",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "I \u2013 Innovation: Adopting a Maqasid-based analytical framework represents an innovative pedagogical approach to Qur'anic studies, moving beyond traditional memorisation towards objectives-driven scholarship relevant to contemporary realities.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-24",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "P \u2013 Prosperity: By integrating Qur'anic principles with contemporary challenges, participants are equipped to contribute meaningfully to the intellectual, moral, and social prosperity of their communities.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-25",
+            "kind": "paragraph",
+            "page_hint": 2,
+            "text": "T \u2013 Trust: The collaboration with reputable institutional partners \u2014 including IEF, EDC, and the Centre for Postgraduate Studies \u2014 and the involvement of a globally recognised scholar builds institutional trust and credibility for the programme.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-26",
+            "kind": "heading",
+            "page_hint": 3,
+            "text": "5. DETAILS OF THE PROGRAMME",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-27",
+            "kind": "table",
+            "page_hint": 4,
+            "text": "",
+            "table_type": "details",
+            "rows": [
+              [
+                "Name of Programme",
+                "Quranic Journey: Course on the Seven Long Surahs through the Lens of Maqasid al-Quran"
+              ],
+              [
+                "Date / Day",
+                "8 September 2026 \u2013 29 December 2026 / Every Tuesday (15 Sessions)"
+              ],
+              [
+                "Time",
+                "8:00 PM \u2013 10:00 PM"
+              ],
+              [
+                "Venue",
+                "International Islamic University Malaysia (IIUM) \u2014 Hybrid (Physical & Online)"
+              ],
+              [
+                "Organiser",
+                "Huffaz Leadership Program"
+              ],
+              [
+                "Collaborators",
+                "IIUM Academy and Centre for Postgraduate Studies"
+              ],
+              [
+                "Speaker",
+                "Professor Dr. Jasser Auda, Professor Fellow of IIUM"
+              ],
+              [
+                "Target Participants",
+                "50 participants from IIUM Students, Staff, Alumni, and 25 Participant Members of the Public"
+              ],
+              [
+                "Course Fee",
+                "RM50 (IIUM Students/Staff) | RM200 (External Participants) | / First 50 IIUM students/staff \u2014 Complimentary (they have to pay deposit of RM50 and will be returned if achieved 80% attendance)"
+              ]
+            ]
+          },
+          {
+            "block_id": "b-28",
+            "kind": "heading",
+            "page_hint": 4,
+            "text": "6. PROGRAMME SCHEDULE",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-29",
+            "kind": "table",
+            "page_hint": 4,
+            "text": "",
+            "table_type": "tentative",
+            "rows": [
+              [
+                "Session",
+                "Date",
+                "Day",
+                "Topic"
+              ],
+              [
+                "1",
+                "8 Sept 2026",
+                "Tuesday",
+                "Introduction to the Seven Long Surahs & Maqasid al-Quran"
+              ],
+              [
+                "2",
+                "15 Sept 2026",
+                "Tuesday",
+                "Surah Al-Baqarah \u2014 Part 1"
+              ],
+              [
+                "\u2014",
+                "22 Sept 2026",
+                "Tuesday",
+                "No Session"
+              ],
+              [
+                "3",
+                "29 Sept 2026",
+                "Tuesday",
+                "Surah Al-Baqarah \u2014 Part 2"
+              ],
+              [
+                "4",
+                "6 Oct 2026",
+                "Tuesday",
+                "Surah Ali 'Imran \u2014 Part 1"
+              ],
+              [
+                "5",
+                "13 Oct 2026",
+                "Tuesday",
+                "Surah Ali 'Imran \u2014 Part 2"
+              ],
+              [
+                "6",
+                "20 Oct 2026",
+                "Tuesday",
+                "Surah An-Nisa' \u2014 Part 1"
+              ],
+              [
+                "7",
+                "27 Oct 2026",
+                "Tuesday",
+                "Surah An-Nisa' \u2014 Part 2"
+              ],
+              [
+                "8",
+                "3 Nov 2026",
+                "Tuesday",
+                "Surah Al-Ma'idah \u2014 Part 1"
+              ],
+              [
+                "9",
+                "10 Nov 2026",
+                "Tuesday",
+                "Surah Al-Ma'idah \u2014 Part 2"
+              ],
+              [
+                "10",
+                "17 Nov 2026",
+                "Tuesday",
+                "Surah Al-An'am \u2014 Part 1"
+              ]
+            ]
+          },
+          {
+            "block_id": "b-30",
+            "kind": "table",
+            "page_hint": 5,
+            "text": "",
+            "table_type": "tentative",
+            "rows": [
+              [
+                "11",
+                "24 Nov 2026",
+                "Tuesday",
+                "Surah Al-An'am \u2014 Part 2"
+              ],
+              [
+                "-",
+                "1 Dec 2026",
+                "Tuesday",
+                "No Session"
+              ],
+              [
+                "12",
+                "8 Dec 2026",
+                "Tuesday",
+                "Surah Al-A\u2019raaf \u2013 Part 1"
+              ],
+              [
+                "13",
+                "15 Dec 2026",
+                "Tuesday",
+                "Surah Al-A\u2019raaf\u2013 Part 2"
+              ],
+              [
+                "14",
+                "22 Dec 2026",
+                "Tuesday",
+                "Surah Al-Anfal"
+              ],
+              [
+                "15",
+                "29 Dec 2026",
+                "Tuesday",
+                "Surah At-Tawbah & Closing Reflection"
+              ]
+            ]
+          },
+          {
+            "block_id": "b-31",
+            "kind": "heading",
+            "page_hint": 5,
+            "text": "7. LIST OF COMMITTEES",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-32",
+            "kind": "table",
+            "page_hint": 5,
+            "text": "",
+            "table_type": "committee",
+            "rows": [
+              [
+                "Role",
+                "Name",
+                "Matric Number"
+              ],
+              [
+                "Programme Manager",
+                "MUHAMMAD AMIRUL BIN HASSAN",
+                "2310001"
+              ],
+              [
+                "Asst. Programme Manager",
+                "AHMAD FARIS BIN ZULKIFLI",
+                "2310002"
+              ],
+              [
+                "Secretary",
+                "NURUL IZZAH BINTI RAHMAN",
+                "2310003"
+              ],
+              [
+                "Treasurer",
+                "LUQMAN HAKIM BIN ISMAIL",
+                "2310004"
+              ],
+              [
+                "Programme Coordinator",
+                "AISYAH HUMAIRA BINTI AZIZ",
+                "2310005"
+              ],
+              [
+                "Preparation and Technical",
+                "DANIAL HAKIM BIN RAZAK",
+                "2310006"
+              ],
+              [
+                "Special Tasks",
+                "SAFIYYAH BINTI MANSOR",
+                "2310007"
+              ],
+              [
+                "Special Tasks",
+                "FATIMAH ZAHRA BINTI YUSOF",
+                "2310008"
+              ],
+              [
+                "Public Relations",
+                "MARYAM SOFEA BINTI OMAR",
+                "2310009"
+              ],
+              [
+                "Public Relations",
+                "HANA SYAFIQAH BINTI ROSLI",
+                "2310010"
+              ],
+              [
+                "Multimedia",
+                "ADAM HARITH BIN KAMARUL",
+                "2310011"
+              ]
+            ]
+          },
+          {
+            "block_id": "b-33",
+            "kind": "heading",
+            "page_hint": 5,
+            "text": "BUDGET IMPLICATION",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both"
+          },
+          {
+            "block_id": "b-34",
+            "kind": "heading",
+            "page_hint": 6,
+            "text": "Expenses:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-35",
+            "kind": "table",
+            "page_hint": 6,
+            "text": "",
+            "table_type": "budget",
+            "rows": [
+              [
+                "NO.",
+                "PARTICULAR",
+                "QUANTITY",
+                "AMOUNT (RM)"
+              ],
+              [
+                "3.",
+                "Printing Poster Promotion",
+                "50",
+                "RM 2.00"
+              ],
+              [
+                "4.",
+                "Refreshments",
+                "5",
+                "RM 10.00"
+              ],
+              [
+                "",
+                "TOTAL",
+                "RM 150.00"
+              ]
+            ]
+          },
+          {
+            "block_id": "b-36",
+            "kind": "heading",
+            "page_hint": 6,
+            "text": "Fees:",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-37",
+            "kind": "table",
+            "page_hint": 6,
+            "text": "",
+            "table_type": "budget",
+            "rows": [
+              [
+                "NO.",
+                "PARTICULAR",
+                "AMOUNT (RM)"
+              ],
+              [
+                "1.",
+                "Course Registration Fees (IIUM Students/Staff @ RM50) X 20 Pax",
+                "RM 200.00"
+              ],
+              [
+                "2.",
+                "Course Registration Fees (External Participants @ RM200) X 25 Pax",
+                "RM 5000.00"
+              ],
+              [
+                "",
+                "TOTAL",
+                "RM 5200.00"
+              ]
+            ]
+          },
+          {
+            "block_id": "b-38",
+            "kind": "paragraph",
+            "page_hint": 6,
+            "text": "Note: Course fees will be managed by the IIUM Academy in accordance with the IIUM Financial Policy. The speaker has graciously declined any honorarium for this programme. All proceeds will be credited to the Credited Co-Curricular Centre, International Islamic University Malaysia Operating Account to support the dakwah and tarbiyah activities of the Huffaz Leadership Programme.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-39",
+            "kind": "heading",
+            "page_hint": 6,
+            "text": "8. CONCLUSION",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-40",
+            "kind": "paragraph",
+            "page_hint": 6,
+            "text": "Quranic Journey: Course on the Seven Long Surahs through the Lens of Maqasid al-Quran is a meaningful and academically enriching initiative rooted in the spirit of Tawhidic Epistemology integrating revealed knowledge with intellectual inquiry to produce graduates who are not only academically capable, but deeply grounded in Qur'anic values and ethical conscience. By engaging deeply with the Sab' Tiw\u0101l through the lens of Maqasid al-Quran, this programme nurtures the kind of holistic, objectives-driven understanding that empowers participants to navigate contemporary realities with wisdom, integrity, and a firm Qur'anic worldview.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-41",
+            "kind": "paragraph",
+            "page_hint": 6,
+            "text": "In alignment with IIUM's mission of Ummatic Excellence, this programme transcends individual benefit and serves a greater communal purpose, cultivating a generation of Muslim scholars, leaders, and professionals who are equipped to contribute meaningfully to the ummah and to humanity at large. The involvement of distinguished scholarship, collaborative institutional support, and a structured hybrid delivery model reflects IIUM's commitment to leading the way in Islamic intellectual and spiritual development.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-42",
+            "kind": "paragraph",
+            "page_hint": 6,
+            "text": "Therefore, we respectfully seek the approval of the Credited Co-Curricular Centre (CCC) for the implementation of this programme. We sincerely hope that this proposal will receive full",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "alignment": "both",
+            "line_spacing": 1.04
+          },
+          {
+            "block_id": "b-43",
+            "kind": "paragraph",
+            "page_hint": 7,
+            "text": "support, and that the Quranic Journey will be successfully carried out as a lasting contribution toward the realisation of IIUM's vision, Khalifah, Amanah, Iqra', Rahmatan lil-'Alamin.",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "line_spacing": 1.03
+          },
+          {
+            "block_id": "b-44",
+            "kind": "heading",
+            "page_hint": 8,
+            "text": "10.0 APPROVAL",
+            "font_family": "Times New Roman",
+            "font_size_pt": 12,
+            "is_bold": true
+          },
+          {
+            "block_id": "b-45",
+            "kind": "table",
+            "page_hint": 8,
+            "text": "",
+            "table_type": "approval",
+            "rows": [
+              [
+                "Prepared By: / MUHAMMAD AMIRUL BIN HASSAN / (Programme Manager of Programme) / Date:12/6/2026",
+                "Verified By: / PROF. DR. NURUL FADZLIN BT HASBULLAH / (Head of Huffaz Leadership Programme) / Date: 12/6/2026"
+              ],
+              [
+                "Recommended by : / PROF. DR. SHAHRUL NA\u2019IM SIDEK / Dean / Centre of Postgraduate Studies / Date : 22/6/2026",
+                "Recommended by : / NORHASLINA BINTI MOHD SHARIF / Sen. Administrative Officer (AFU) IIUM Gombak Campus / CREDITED CO-CURRICULAR CENTRE / Date:"
+              ]
+            ]
+          },
+          {
+            "block_id": "b-46",
+            "kind": "table",
+            "page_hint": 9,
+            "text": "",
+            "table_type": "approval",
+            "rows": [
+              [
+                "Recommended By: / FAISAL KAMAL BIN MOHAMED / Sen. Administrative Officer (ADU) IIUM Gombak Campus / CREDITED CO-CURRICULAR CENTRE / Date:",
+                "Approved By: / MADAM SHAHRIZAD SA-IDUL HAJ / Director of Credited Co-Curricular Centre (CCC), International Islamic University Malaysia (IIUM) Date:"
+              ],
+              [
+                ""
+              ]
+            ]
+          }
+        ],
+        "template_notes_found": []
+      }
+    }
+  }
+}

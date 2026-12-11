@@ -184,6 +184,7 @@ async def check_proposal(
     file: UploadFile = File(...),
     template_id: Optional[str] = Form(default=None),
     run_ai: bool = Form(default=True),
+    reference_date: Optional[str] = Form(default=None),
 ):
     templates = db.list_templates()
     if not templates:
@@ -218,8 +219,16 @@ async def check_proposal(
             except OSError:
                 pass
 
+    parsed_ref = None
+    if reference_date:
+        from datetime import date as _dt_date
+        try:
+            parsed_ref = _dt_date.fromisoformat(reference_date.strip()[:10])
+        except ValueError:
+            parsed_ref = None
+
     rules = RuleSet.model_validate(tpl_row["rules"])
-    issues, passed = run_deterministic_checks(parsed_doc, rules)
+    issues, passed = run_deterministic_checks(parsed_doc, rules, reference_date=parsed_ref)
 
     ai_cfg = db.get_effective_ai_config()
     ai_summary, ai_issues, ai_passed = await run_ai_review(

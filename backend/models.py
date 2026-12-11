@@ -33,10 +33,14 @@ class LayoutRules(BaseModel):
     body_font_aliases: list[str] = Field(default_factory=lambda: ["Times New Roman", "TimesNewRoman", "Times"])
     body_font_size_pt: float = 12.0
     body_font_size_tolerance_pt: float = 0.5
+    check_table_fonts: bool = True
+    table_min_font_size_pt: float = 10.0
     heading_must_be_bold: bool = True
     heading_must_be_uppercase: bool = True
     body_alignment: Optional[str] = None  # e.g., "both" (justified) or None if not enforced
+    check_line_spacing: bool = True
     line_spacing: Optional[float] = None  # e.g., 1.0, 1.15, 1.5
+    line_spacing_tolerance: float = 0.25
     cover_page_required: bool = True
     cover_fields_required: list[str] = Field(default_factory=list)
     cover_logos_min: int = 1
@@ -78,6 +82,9 @@ class StructureRules(BaseModel):
     required_tables: list[RequiredTableRule] = Field(default_factory=list)
     required_details_fields: list[str] = Field(default_factory=list)
     signatory_roles: list[SignatoryRoleRule] = Field(default_factory=list)
+    check_signatory_order: bool = True
+    check_signatory_titles: bool = True
+    check_signatory_dates: bool = True
     require_committee_matric_numbers: bool = True
     require_madani_script: bool = False
 
@@ -89,6 +96,15 @@ class SanityRules(BaseModel):
     check_budget_numbering: bool = True
     check_date_time_consistency: bool = True
     check_matric_format: bool = True
+    check_cover_details_consistency: bool = True
+    check_submission_lead_time: bool = True
+    min_submission_lead_days: int = 21
+    submission_lead_severity: Severity = "must_fix"
+    check_budget_policy: bool = True
+    require_budget_grand_total: bool = True
+    max_refreshment_per_pax_rm: float = 10.0
+    max_total_budget_rm: float = 3000.0
+    check_budget_deficit: bool = True
 
 
 class AIRules(BaseModel):

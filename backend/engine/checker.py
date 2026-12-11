@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from backend.engine.sanity_checks import run_sanity_checks
@@ -117,6 +117,7 @@ def _collect_details_fields(doc: ParsedDocument) -> tuple[list[str], Optional[st
 def run_deterministic_checks(
     doc: ParsedDocument,
     rules: RuleSet,
+    reference_date: Optional[date] = None,
 ) -> tuple[list[CheckIssue], list[PassedCheck]]:
     issues: list[CheckIssue] = []
     passed: list[PassedCheck] = []
@@ -297,6 +298,73 @@ def run_deterministic_checks(
                 )
             )
 
+    # 1.4b Table typography check
+    if lr.check_table_fonts:
+        tbls_with_fonts = [t for t in doc.tables if t.total_font_chars > 0 and t.font_distribution]
+        if tbls_with_fonts:
+            bad_tbl_fonts: list[str] = []
+            bad_tbl_bid: Optional[str] = None
+            bad_tbl_sizes: list[str] = []
+            bad_sz_bid: Optional[str] = None
+            min_tbl_pt = lr.table_min_font_size_pt
+            max_tbl_pt = lr.body_font_size_pt + 2.0
+
+            for tbl in tbls_with_fonts:
+                non_match = sum(
+                    ch for f, ch in tbl.font_distribution.items() if not _font_matches(f, lr.body_font, lr.body_font_aliases)
+                )
+                if non_match / tbl.total_font_chars > 0.30:
+                    bad_tbl_fonts.append(f"p.{tbl.page_hint}: {tbl.dominant_font or 'Other'}")
+                    if bad_tbl_bid is None:
+                        bad_tbl_bid = tbl.block_id
+                if tbl.dominant_size_pt is not None and (tbl.dominant_size_pt < min_tbl_pt - 0.5 or tbl.dominant_size_pt > max_tbl_pt):
+                    bad_tbl_sizes.append(f"p.{tbl.page_hint}: {tbl.dominant_size_pt:g}pt")
+                    if bad_sz_bid is None:
+                        bad_sz_bid = tbl.block_id
+
+            if bad_tbl_fonts:
+                issues.append(
+                    CheckIssue(
+                        id=next_id("lay"),
+                        category="layout_typography",
+                        severity="warning",
+                        code="TABLE_FONT_MISMATCH",
+                        title=f"{len(bad_tbl_fonts)} table(s) use a non-{lr.body_font} font",
+                        message=f"Table content should match {lr.body_font} for uniform proposal styling.",
+                        expected=lr.body_font,
+                        found=", ".join(bad_tbl_fonts[:4]),
+                        location="Document Tables",
+                        fix_steps=f"Select affected tables and unify font family to {lr.body_font}.",
+                        block_id=bad_tbl_bid,
+                    )
+                )
+            else:
+                passed.append(
+                    PassedCheck(
+                        id=next_id("layp"),
+                        category="layout_typography",
+                        title=f"Table fonts consistent ({lr.body_font})",
+                        detail=f"Verified font family across {len(tbls_with_fonts)} table(s).",
+                    )
+                )
+
+            if bad_tbl_sizes:
+                issues.append(
+                    CheckIssue(
+                        id=next_id("lay"),
+                        category="layout_typography",
+                        severity="warning",
+                        code="TABLE_FONT_SIZE_ISSUE",
+                        title=f"{len(bad_tbl_sizes)} table(s) have font size outside {min_tbl_pt:g}–{max_tbl_pt:g} pt",
+                        message=f"Table text should stay between {min_tbl_pt:g} pt and {max_tbl_pt:g} pt for clear print legibility.",
+                        expected=f"{min_tbl_pt:g}–{lr.body_font_size_pt:g} pt",
+                        found=", ".join(bad_tbl_sizes[:4]),
+                        location="Document Tables",
+                        fix_steps=f"Set table font size to {min_tbl_pt:g}–{lr.body_font_size_pt:g} pt.",
+                        block_id=bad_sz_bid,
+                    )
+                )
+
     # 1.5 Heading formatting (Bold / Uppercase)
     lvl1 = [h for h in doc.headings if h.level == 1]
     if lvl1:
@@ -359,8 +427,8 @@ def run_deterministic_checks(
                     )
                 )
 
-    if lr.line_spacing is not None and doc.dominant_line_spacing is not None:
-        if abs(doc.dominant_line_spacing - lr.line_spacing) > 0.25:
+    if lr.check_line_spacing and lr.line_spacing is not None and doc.dominant_line_spacing is not None:
+        if abs(doc.dominant_line_spacing - lr.line_spacing) > lr.line_spacing_tolerance:
             issues.append(
                 CheckIssue(
                     id=next_id("lay"),
@@ -369,10 +437,19 @@ def run_deterministic_checks(
                     code="LINE_SPACING_MISMATCH",
                     title=f"Line spacing ({doc.dominant_line_spacing}) differs from sample ({lr.line_spacing})",
                     message="Body paragraph line spacing differs noticeably from the reference sample.",
-                    expected=f"{lr.line_spacing}× line spacing",
+                    expected=f"{lr.line_spacing}× line spacing (±{lr.line_spacing_tolerance})",
                     found=f"{doc.dominant_line_spacing}×",
                     location="Body Paragraphs",
                     fix_steps=f"Set paragraph line spacing to {lr.line_spacing} under Format -> Line Spacing.",
+                )
+            )
+        else:
+            passed.append(
+                PassedCheck(
+                    id=next_id("layp"),
+                    category="layout_typography",
+                    title="Line spacing consistent",
+                    detail=f"Body line spacing is ~{doc.dominant_line_spacing}.",
                 )
             )
 
@@ -442,7 +519,7 @@ def run_deterministic_checks(
                     )
                 )
 
-    if lr.page_numbers_required and not doc.has_page_numbers:
+    if lr.page_numbers_required and not doc.has_page_numbers and doc.page_count_est >= 2:
         issues.append(
             CheckIssue(
                 id=next_id("lay"),
@@ -728,11 +805,10 @@ def run_deterministic_checks(
                 )
             )
 
-    # 2.7 Signatory & Approval Chain
+    # 2.7 Signatory & Approval Chain (Missing roles, Hierarchy Order, Officer Names/Titles, Date lines)
     if sr.signatory_roles:
         approval_tables = [t for t in doc.tables if t.table_type == "approval"]
         approval_text = " ".join(" ".join(r) for t in approval_tables for r in t.rows)
-        # Fallback to text after Approval heading if PDF didn't detect table borders
         if not approval_text.strip():
             in_app = False
             parts = []
@@ -744,15 +820,82 @@ def run_deterministic_checks(
                     parts.append(b.text)
             approval_text = " ".join(parts)
 
+        sig_pat = re.compile(
+            r"(prepared\s*by|checked\s*by|verified\s*by|recommended\s*by|supported\s*by|endorsed\s*by|approved\s*by|"
+            r"disediakan\s*oleh|disemak\s*oleh|disahkan\s*oleh|disokong\s*oleh|diluluskan\s*oleh)\s*:?",
+            re.IGNORECASE,
+        )
+
+        def _sig_rank(lbl: str) -> tuple[str, int]:
+            low = lbl.lower()
+            if "prepared" in low or "disediakan" in low:
+                return "Prepared by", 1
+            if "checked" in low or "verified" in low or "disemak" in low or "disahkan" in low:
+                return "Checked / Verified by", 2
+            if "recommended" in low or "supported" in low or "endorsed" in low or "disokong" in low:
+                return "Recommended by", 3
+            if "approved" in low or "diluluskan" in low:
+                return "Approved by", 4
+            return lbl.strip(), 5
+
+        parsed_cells: list[dict] = []
+        for t in approval_tables:
+            for row in t.rows:
+                for cell in row:
+                    if not cell.strip():
+                        continue
+                    ms = sig_pat.search(cell)
+                    if not ms:
+                        continue
+                    rl, rnk = _sig_rank(ms.group(1))
+                    parsed_cells.append(
+                        {
+                            "role_label": rl,
+                            "rank": rnk,
+                            "has_date": bool(re.search(r"\b(date|tarikh)\b", cell, re.IGNORECASE)),
+                            "raw_cell": cell,
+                            "block_id": t.block_id,
+                        }
+                    )
+
         app_low = approval_text.lower()
         app_block_id = approval_tables[0].block_id if approval_tables else None
-        missing_roles: list[str] = []
 
+        if sr.check_signatory_order and len(parsed_cells) >= 2:
+            max_rank = 0
+            ooo_sigs: list[str] = []
+            for pc in parsed_cells:
+                if pc["rank"] <= 4 and pc["rank"] < max_rank:
+                    ooo_sigs.append(pc["role_label"])
+                if pc["rank"] <= 4:
+                    max_rank = max(max_rank, pc["rank"])
+            if ooo_sigs:
+                issues.append(
+                    CheckIssue(
+                        id=next_id("sig"),
+                        category="structure_signatories",
+                        severity="must_fix",
+                        code="SIGNATORY_ORDER_WRONG",
+                        title="Approval signatory chain is out of hierarchy order",
+                        message=f"Found '{', '.join(ooo_sigs)}' appearing after a higher approval level.",
+                        expected="Prepared by -> Checked / Verified by -> Recommended by -> Approved by",
+                        found=" -> ".join(c["role_label"] for c in parsed_cells),
+                        location="Approval / Endorsement Section",
+                        fix_steps="Arrange signature boxes in strict approval order: Prepared by -> Checked/Verified by -> Recommended by -> Approved by.",
+                        block_id=app_block_id,
+                    )
+                )
+
+        missing_roles: list[str] = []
+        stop_title_words = {"iium", "gombak", "campus", "centre", "the", "and", "for"}
         for role in sr.signatory_roles:
             if not role.required:
                 continue
             candidates = [role.role_label] + role.aliases
-            if not any(c.lower() in app_low for c in candidates if c):
+            matching_cells = [
+                pc for pc in parsed_cells if any(c.lower() in pc["raw_cell"].lower() for c in candidates if c)
+            ]
+            if not matching_cells and not any(c.lower() in app_low for c in candidates if c):
                 missing_roles.append(role.role_label)
                 issues.append(
                     CheckIssue(
@@ -769,21 +912,63 @@ def run_deterministic_checks(
                         block_id=app_block_id,
                     )
                 )
-            elif role.expected_person_hint and role.expected_person_hint.lower() not in app_low:
-                # Soft reminder if official Head/Director name changed or differs
+            else:
+                match_blob = " ".join(c["raw_cell"].lower() for c in matching_cells) if matching_cells else app_low
+                cell_bid = matching_cells[0]["block_id"] if matching_cells else app_block_id
+                if role.expected_person_hint and role.expected_person_hint.lower() not in match_blob:
+                    issues.append(
+                        CheckIssue(
+                            id=next_id("sig"),
+                            category="structure_signatories",
+                            severity="warning",
+                            code="SIGNATORY_PERSON_DIFFERS",
+                            title=f"Verify signatory name for {role.role_label}",
+                            message=f"The sample lists '{role.expected_person_hint}' under {role.role_label}, which was not found verbatim.",
+                            expected=role.expected_person_hint,
+                            found="Different name or placeholder in Approval block",
+                            location="Approval / Endorsement Section",
+                            fix_steps=f"Confirm the current official holder for {role.role_label} (sample lists {role.expected_person_hint}).",
+                            block_id=cell_bid,
+                        )
+                    )
+                if sr.check_signatory_titles and role.expected_title_hint and "[position]" not in role.expected_title_hint.lower():
+                    twords = [
+                        w for w in re.sub(r"[^a-z0-9\s]", " ", role.expected_title_hint.lower()).split()
+                        if len(w) >= 4 and w not in stop_title_words
+                    ]
+                    if twords and not any(w in match_blob for w in twords):
+                        issues.append(
+                            CheckIssue(
+                                id=next_id("sig"),
+                                category="structure_signatories",
+                                severity="warning",
+                                code="SIGNATORY_TITLE_MISMATCH",
+                                title=f"Verify officer designation for {role.role_label}",
+                                message=f"Sample specifies '{role.expected_title_hint}' for this signatory slot.",
+                                expected=role.expected_title_hint,
+                                found="Officer designation differs or not detected",
+                                location="Approval / Endorsement Section",
+                                fix_steps=f"Confirm officer designation under '{role.role_label}' matches CCC requirements.",
+                                block_id=cell_bid,
+                            )
+                        )
+
+        if sr.check_signatory_dates and parsed_cells:
+            missing_dates = [c for c in parsed_cells if not c["has_date"]]
+            if missing_dates:
                 issues.append(
                     CheckIssue(
                         id=next_id("sig"),
                         category="structure_signatories",
                         severity="warning",
-                        code="SIGNATORY_PERSON_DIFFERS",
-                        title=f"Verify signatory name for {role.role_label}",
-                        message=f"The sample lists '{role.expected_person_hint}' under {role.role_label}, which was not found verbatim in your Approval block.",
-                        expected=role.expected_person_hint,
-                        found="Different name or placeholder in Approval block",
+                        code="SIGNATORY_MISSING_DATE_LINE",
+                        title=f"{len(missing_dates)} signatory box(es) missing a Date field",
+                        message="Every approval signature box requires a Date line.",
+                        expected="Date: field inside each approval box",
+                        found=", ".join(c["role_label"] for c in missing_dates),
                         location="Approval / Endorsement Section",
-                        fix_steps=f"Confirm the current official holder for {role.role_label} (sample lists {role.expected_person_hint}).",
-                        block_id=app_block_id,
+                        fix_steps="Add 'Date:' inside each approval signature cell.",
+                        block_id=missing_dates[0]["block_id"],
                     )
                 )
 
@@ -801,7 +986,7 @@ def run_deterministic_checks(
     # =========================================================================
     # LAYER 3: PRACTICAL SANITY CHECKS
     # =========================================================================
-    san_issues, san_passed = run_sanity_checks(doc, rules.sanity_rules)
+    san_issues, san_passed = run_sanity_checks(doc, rules.sanity_rules, reference_date=reference_date)
     issues.extend(san_issues)
     passed.extend(san_passed)
 

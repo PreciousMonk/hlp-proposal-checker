@@ -67,6 +67,10 @@ def seed_initial_data() -> None:
         shutil.copy2(src, dest)
         parsed = parse_proposal_file(str(dest), filename=item["source_file"])
         rules = extract_rules_from_document(parsed)
+        if item["id"] == "ccc-ccap-madani":
+            for sig in rules.structure_rules.signatory_roles:
+                if "SHAHRUL" in (sig.expected_person_hint or "").upper() or sig.expected_title_hint == "Dean":
+                    sig.required = False
         summary = build_sample_summary(parsed)
         db.insert_template(
             template_id=item["id"],

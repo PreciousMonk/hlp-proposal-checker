@@ -14,6 +14,7 @@ from backend.parser.schema import (
     ParsedHeading,
     ParsedTable,
     canonicalize_heading_title,
+    classify_budget_kind,
     normalize_font_name,
     strip_heading_prefix_and_notes,
 )
@@ -435,6 +436,7 @@ def parse_docx(file_path: str, filename: Optional[str] = None) -> ParsedDocument
         auto_num_counters: dict[tuple[str, str], int] = {}
         pending_cover_label: Optional[str] = None
         last_heading_ctx: Optional[str] = None
+        last_para_ctx: str = ""
 
         # Pre-collect paragraph lines to allow multi-line heading continuation joining? Better: handle cleanly per paragraph
         body_items = list(_iter_body_elements(body))
@@ -590,6 +592,7 @@ def parse_docx(file_path: str, filename: Optional[str] = None) -> ParsedDocument
                             )
                         )
                         last_heading_ctx = clean_title
+                        last_para_ctx = ""
                     elif kind == "heading" and h_level == 2:
                         _, clean_title = strip_heading_prefix_and_notes(full_text)
                         headings.append(
@@ -606,6 +609,9 @@ def parse_docx(file_path: str, filename: Optional[str] = None) -> ParsedDocument
                                 font_size_pt=p_size,
                             )
                         )
+                        last_para_ctx = full_text
+                    elif full_text:
+                        last_para_ctx = full_text
 
                     # Collect template instruction notes if any
                     if full_text.startswith("*") or (
@@ -640,21 +646,48 @@ def parse_docx(file_path: str, filename: Optional[str] = None) -> ParsedDocument
                 rows_data: list[list[str]] = []
                 tbl_imgs = len(el.findall(".//a:blip", NS)) + len(el.findall(".//v:imagedata", NS))
                 total_image_count += tbl_imgs
+                tbl_fonts: Counter[str] = Counter()
+                tbl_sizes: Counter[str] = Counter()
+                tbl_font_chars = 0
+
                 for tr in el.findall("w:tr", NS):
                     row_cells: list[str] = []
                     for tc in tr.findall("w:tc", NS):
                         cell_parts = []
                         for p in tc.findall(".//w:p", NS):
-                            pt = "".join(t.text or "" for t in p.findall(".//w:t", NS))
-                            pt = re.sub(r"\s+", " ", pt).strip()
+                            cppr = p.find("w:pPr", NS)
+                            cst_el = cppr.find("w:pStyle", NS) if cppr is not None else None
+                            cst_id = cst_el.get(_w("val")) if cst_el is not None else None
+                            _, cst_rpr, _ = style_resolver.resolve_style(cst_id)
+                            cp_ov = _extract_ppr_props(cppr, theme_fonts).get("rpr", {})
+                            p_texts = []
+                            for r in p.findall(".//w:r", NS):
+                                if r.find("w:instrText", NS) is not None and r.find("w:t", NS) is None:
+                                    continue
+                                rt = "".join(t.text or "" for t in r.findall("w:t", NS))
+                                rp = _extract_rpr_props(r.find("w:rPr", NS), theme_fonts)
+                                ef = rp.get("font") or cp_ov.get("font") or cst_rpr.get("font")
+                                es = rp.get("size_pt") or cp_ov.get("size_pt") or cst_rpr.get("size_pt")
+                                if rt.strip():
+                                    w = len(rt.strip())
+                                    if ef:
+                                        tbl_fonts[ef] += w
+                                        tbl_font_chars += w
+                                    if es:
+                                        tbl_sizes[f"{es:g}"] += w
+                                if rt:
+                                    p_texts.append(rt)
+                            pt = re.sub(r"\s+", " ", "".join(p_texts)).strip()
                             if pt:
                                 cell_parts.append(pt)
                         row_cells.append(" / ".join(cell_parts))
-                    # Keep row if at least structure exists
                     rows_data.append(row_cells)
 
                 headers = rows_data[0] if rows_data else []
-                ttype = _classify_table(headers, rows_data, last_heading_ctx)
+                ttype = _classify_table(headers, rows_data, f"{last_heading_ctx or ''} {last_para_ctx}".strip() or None)
+                bkind = classify_budget_kind(last_heading_ctx, last_para_ctx, rows_data) if ttype == "budget" else None
+                dom_tbl_font = tbl_fonts.most_common(1)[0][0] if tbl_fonts else None
+                dom_tbl_size = float(tbl_sizes.most_common(1)[0][0]) if tbl_sizes else None
                 block_id = f"b-{block_counter}"
                 block_counter += 1
 
@@ -662,11 +695,18 @@ def parse_docx(file_path: str, filename: Optional[str] = None) -> ParsedDocument
                     ParsedTable(
                         block_id=block_id,
                         table_type=ttype,  # type: ignore[arg-type]
+                        budget_kind=bkind,
                         heading_context=last_heading_ctx,
+                        prev_paragraph_context=last_para_ctx or None,
                         headers=headers,
                         rows=rows_data,
                         has_images=tbl_imgs > 0,
                         page_hint=page_hint,
+                        font_distribution=dict(tbl_fonts),
+                        size_distribution=dict(tbl_sizes),
+                        dominant_font=dom_tbl_font,
+                        dominant_size_pt=dom_tbl_size,
+                        total_font_chars=tbl_font_chars,
                     )
                 )
                 flat_text = "\n".join(" | ".join(r) for r in rows_data if any(c.strip() for c in r))

@@ -35,11 +35,18 @@ class ParsedHeading(BaseModel):
 class ParsedTable(BaseModel):
     block_id: str
     table_type: Literal["details", "tentative", "committee", "budget", "approval", "other"] = "other"
+    budget_kind: Optional[Literal["income", "expenditure"]] = None
     heading_context: Optional[str] = None
+    prev_paragraph_context: Optional[str] = None
     headers: list[str] = Field(default_factory=list)
     rows: list[list[str]] = Field(default_factory=list)
     has_images: bool = False
     page_hint: int = 1
+    font_distribution: dict[str, int] = Field(default_factory=dict)
+    size_distribution: dict[str, int] = Field(default_factory=dict)
+    dominant_font: Optional[str] = None
+    dominant_size_pt: Optional[float] = None
+    total_font_chars: int = 0
 
 
 class ParsedBlock(BaseModel):
@@ -148,7 +155,7 @@ def normalize_font_name(font: Optional[str]) -> Optional[str]:
     if "+" in f and len(f.split("+", 1)[0]) == 6:
         f = f.split("+", 1)[1]
     low = f.lower().replace("-", "").replace(" ", "")
-    if "timesnewroman" in low or low in ("times", "timesroman", "timespsmt", "nimbusroman"):
+    if "timesnewroman" in low or low in ("times", "timesroman", "timespsmt", "nimbusroman", "liberationserif"):
         return "Times New Roman"
     if "arial" in low or "helvetica" in low:
         return "Arial"
@@ -167,3 +174,26 @@ def normalize_font_name(font: Optional[str]) -> Optional[str]:
     if "aptos" in low:
         return "Aptos"
     return f
+
+
+def classify_budget_kind(
+    heading_ctx: Optional[str],
+    prev_para_ctx: Optional[str],
+    rows: list[list[str]],
+) -> Literal["income", "expenditure"]:
+    local = (prev_para_ctx or "").lower()
+    joined_rows = " ".join(" ".join(r) for r in rows).lower()
+    if re.search(
+        r"\b(income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation)\b",
+        local,
+    ):
+        return "income"
+    if re.search(r"\b(expenses?:|expenditure|perbelanjaan|anggaran\s+perbelanjaan|cost)\b", local):
+        return "expenditure"
+    if re.search(r"\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan)\b", joined_rows):
+        return "income"
+    h = (heading_ctx or "").lower()
+    if "income" in h and "expenditure" not in h:
+        return "income"
+    return "expenditure"
+
