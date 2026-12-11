@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: hlp-proposal-checker
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    # Note: Render Free tier uses ephemeral /tmp storage (auto-reseeded on boot).
+    # Upgrade to plan: starter and attach a persistent disk at /data if you need uploaded Admin samples to survive restarts.
+    envVars:
+      - key: HLP_STORAGE_DIR
+        value: /tmp/hlp_data
+      - key: HLP_ADMIN_USERNAME
+        value: admin
+      - key: HLP_ADMIN_PASSWORD
+        generateValue: true
+      - key: HLP_SESSION_SECRET
+        generateValue: true
+      - key: AI_PROVIDER
+        value: gemini
+      - key: AI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_API_KEY
+        sync: false
