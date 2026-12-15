@@ -68,17 +68,18 @@ export const FIX_GUIDES = {
   BUDGET_REFRESHMENT_CAP_EXCEEDED: 'Reduce refreshment cost to <= RM 10.00/pax or note external sponsorship/self-funded contribution.',
   BUDGET_TOTAL_CAP_EXCEEDED: 'Trim requested CCC expenditure within cap or specify income/external sponsor balance.',
   BUDGET_DEFICIT_UNEXPLAINED: 'Explicitly state CCC Grant Allocation or club reserve covering Expenditure > Income deficit.',
+  MALFORMED_CURRENCY_TYPO: 'Fix malformed currency prefix (e.g. "R730.00" -> "RM 730.00").',
 };
 
-const SIG_PATTERN = /(prepared\s*by|checked\s*by|verified\s*by|recommended\s*by|supported\s*by|endorsed\s*by|approved\s*by|disediakan\s*oleh|disemak\s*oleh|disahkan\s*oleh|disokong\s*oleh|diluluskan\s*oleh)\s*:?/i;
+const SIG_PATTERN = /(prepared\s*by|checked\s*by|verified\s*by|acknowledge[d]?\s*by|recommended\s*by|supported\s*by|endorsed\s*by|approved\s*by|disediakan\s*oleh|disemak\s*oleh|disahkan\s*oleh|disokong\s*oleh|diluluskan\s*oleh)\s*[:,]?/i;
 
 export function canonicalSigRole(label) {
   const low = (label || '').toLowerCase();
   if (low.includes('prepared') || low.includes('disediakan')) {
     return { label: 'Prepared by', rank: 1, aliases: ['Prepared by', 'Prepared By', 'Disediakan oleh'] };
   }
-  if (low.includes('checked') || low.includes('verified') || low.includes('disemak') || low.includes('disahkan')) {
-    return { label: 'Checked / Verified by', rank: 2, aliases: ['Checked by', 'Checked By', 'Verified by', 'Verified By', 'Disemak oleh', 'Disahkan oleh'] };
+  if (low.includes('checked') || low.includes('verified') || low.includes('acknowledge') || low.includes('disemak') || low.includes('disahkan')) {
+    return { label: 'Checked / Verified by', rank: 2, aliases: ['Checked by', 'Checked By', 'Verified by', 'Verified By', 'Acknowledge by', 'Acknowledge By', 'Acknowledged by', 'Disemak oleh', 'Disahkan oleh'] };
   }
   if (low.includes('recommended') || low.includes('supported') || low.includes('endorsed') || low.includes('disokong')) {
     return { label: 'Recommended by', rank: 3, aliases: ['Recommended by', 'Recommended By', 'Supported by', 'Endorsed by', 'Disokong oleh'] };
@@ -87,6 +88,72 @@ export function canonicalSigRole(label) {
     return { label: 'Approved by', rank: 4, aliases: ['Approved by', 'Approved By', 'Diluluskan oleh'] };
   }
   return { label: label.trim(), rank: 5, aliases: [label.trim()] };
+}
+
+function editDistLe1(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let diffs = 0, i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    diffs++;
+    if (diffs > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  return diffs + (a.length - i) + (b.length - j) <= 1;
+}
+
+const NAME_NOISE = new Set(['prof', 'dr', 'madam', 'puan', 'pn', 'encik', 'en', 'mr', 'ms', 'mrs', 'ir', 'ts', 'ustaz', 'ustazah', 'dato', 'datin', 'binti', 'bt', 'bin', 'b', 'hj', 'hjh']);
+function cleanNameTokens(str) {
+  return (str || '')
+    .replace(/[\u200b\u200c\u200d\ufeff’'`.,()\-]/g, ' ')
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-z0-9]/g, ''))
+    .filter((w) => w.length >= 2 && !NAME_NOISE.has(w));
+}
+
+export function personNameMatches(expectedName, blob) {
+  if (!expectedName || !blob) return false;
+  const expToks = cleanNameTokens(expectedName);
+  const blobToks = cleanNameTokens(blob);
+  if (!expToks.length) return true;
+  const expCompact = expToks.join('');
+  const blobCompact = blobToks.join('');
+  if (blobCompact.includes(expCompact) || expCompact.includes(blobCompact)) return true;
+  let matched = 0;
+  for (const et of expToks) {
+    if (blobToks.some((bt) => bt === et || (et.length >= 5 && bt.length >= 5 && editDistLe1(et, bt)))) {
+      matched++;
+    }
+  }
+  return matched / expToks.length >= 0.7;
+}
+
+export function sigTitleMatches(expectedTitle, blob) {
+  if (!expectedTitle || !blob) return true;
+  const expLow = expectedTitle.toLowerCase();
+  const bLow = blob.toLowerCase();
+  if (/(senior assistant director|administrative officer|ccc|credited co-curricular)/i.test(expLow) && !/director,?\s*credited/i.test(expLow)) {
+    if (/(senior assistant director|assistant director|administrative officer|sen\.\s*administrative|credited co-curricular|\bccc\b)/i.test(bLow)) return true;
+  }
+  if (/director/i.test(expLow) && !/assistant/i.test(expLow)) {
+    if (/\bdirector\b/i.test(bLow) && !/assistant\s+director/i.test(bLow)) return true;
+  }
+  if (/\bhead\b/i.test(expLow)) {
+    if (/\bhead\b/i.test(bLow) && /(huffaz|\bhlp\b)/i.test(bLow)) return true;
+  }
+  if (/(programme manager|program manager)/i.test(expLow)) {
+    if (/(programme manager|program manager|secretary|project manager)/i.test(bLow)) return true;
+  }
+  if (/(ameerah|president|exco)/i.test(expLow)) {
+    if (/(ameerah|ameer|president|exco|huffaz leadership)/i.test(bLow)) return true;
+  }
+  const titleWords = significantTokens(expectedTitle).filter((w) => w.length >= 4 && !['iium', 'gombak', 'campus', 'centre'].includes(w));
+  if (!titleWords.length) return true;
+  return titleWords.some((w) => bLow.includes(w));
 }
 
 function parseApprovalCells(doc) {
@@ -99,17 +166,18 @@ function parseApprovalCells(doc) {
         const m = SIG_PATTERN.exec(cell);
         if (!m) continue;
         const canon = canonicalSigRole(m[1]);
-        const lines = cell.split('/').map((s) => s.trim()).filter(Boolean);
+        const lines = cell.split(/[/\n]+/).map((s) => s.trim()).filter(Boolean);
         let personHint = null;
         let titleHint = null;
+        const titleKw = ['head of', 'head,', 'director', 'assistant director', 'dean', 'officer', 'huffaz leadership', 'centre', 'programme manager', 'program manager', 'ameerah', 'ameer', 'president', 'lecturer', 'advisor'];
         for (const ln of lines.slice(1)) {
           const low = ln.toLowerCase();
-          if (low.startsWith('date') || low.startsWith('tarikh')) continue;
+          if (low.startsWith('date') || low.startsWith('tarikh') || /^[\s._…\-]+$/.test(ln)) continue;
           if (['(NAME)', '[Position]', '(Name)', '[Name]'].includes(ln) || (/^[\(\[].*[\)\]]$/.test(ln) && low.includes('name'))) continue;
-          if (!personHint && !['head of', 'director', 'dean', 'officer', 'huffaz leadership', 'centre', 'programme manager'].some((t) => low.includes(t))) {
+          if (!personHint && !titleKw.some((t) => low.includes(t))) {
             const cn = ln.replace(/^[\(\)]+|[\(\)]+$/g, '').trim();
             if (cn.length >= 4 && !low.includes('position')) personHint = cn;
-          } else if (!titleHint && ['head of', 'director', 'dean', 'programme manager', 'officer', 'lecturer', 'advisor'].some((t) => low.includes(t))) {
+          } else if (!titleHint && titleKw.some((t) => low.includes(t))) {
             titleHint = ln.replace(/^[\(\)]+|[\(\)]+$/g, '').replace(/\s*date\s*:.*$/i, '').trim();
           }
         }
@@ -273,7 +341,7 @@ export function extractRulesFromDoc(doc) {
       line_spacing_tolerance: 0.25,
       cover_page_required: doc.cover_page_detected,
       cover_fields_required: Object.keys(doc.cover_fields),
-      cover_logos_min: doc.cover_page_detected ? doc.first_page_image_count : 0,
+      cover_logos_min: doc.cover_page_detected ? Math.min(1, doc.first_page_image_count) : 0,
       page_numbers_required: doc.has_page_numbers,
       extraction_note: extractionNote,
     },
@@ -435,7 +503,8 @@ export function checkProposalDoc(doc, tpl, options = {}) {
   }
 
   if (lr.margins?.enabled) {
-    const tol = lr.margins.tolerance_in ?? 0.2;
+    const baseTol = lr.margins.tolerance_in ?? 0.2;
+    const tol = pm.margins_estimated ? Math.max(baseTol, 0.35) : baseTol;
     const diffs = [];
     for (const [side, exp, fnd] of [
       ['Top', lr.margins.top_in, pm.margin_top_in],
@@ -443,7 +512,11 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       ['Left', lr.margins.left_in, pm.margin_left_in],
       ['Right', lr.margins.right_in, pm.margin_right_in],
     ]) {
-      if (Math.abs(fnd - exp) > tol) diffs.push(`${side}: ${fnd.toFixed(2)}" (exp ${exp.toFixed(2)}")`);
+      if (pm.margins_estimated && (side === 'Top' || side === 'Bottom')) {
+        if (fnd < 0.45) diffs.push(`${side}: ${fnd.toFixed(2)}" (min 0.45")`);
+      } else if (Math.abs(fnd - exp) > tol) {
+        diffs.push(`${side}: ${fnd.toFixed(2)}" (exp ${exp.toFixed(2)}")`);
+      }
     }
     if (diffs.length) {
       const sev = pm.margins_estimated ? 'warning' : lr.margins.severity;
@@ -575,7 +648,7 @@ export function checkProposalDoc(doc, tpl, options = {}) {
     }
   }
 
-  if (lr.body_alignment === 'both') {
+  if (lr.body_alignment === 'both' && doc.file_type !== 'pdf') {
     const bp = doc.blocks.filter((b) => b.kind === 'paragraph' && b.text.length > 40);
     if (bp.length) {
       const ratio = bp.filter((b) => b.alignment === 'both').length / bp.length;
@@ -591,7 +664,7 @@ export function checkProposalDoc(doc, tpl, options = {}) {
   }
 
   if (lr.check_line_spacing !== false && lr.line_spacing && doc.dominant_line_spacing) {
-    const lsTol = lr.line_spacing_tolerance ?? 0.25;
+    const lsTol = doc.file_type === 'pdf' ? Math.max(lr.line_spacing_tolerance ?? 0.25, 0.35) : (lr.line_spacing_tolerance ?? 0.25);
     if (Math.abs(doc.dominant_line_spacing - lr.line_spacing) > lsTol) {
       addIssue({
         id: nid('lay'), category: 'layout_typography', severity: 'warning', code: 'LINE_SPACING_MISMATCH',
@@ -666,6 +739,16 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       const tl = lvl1[i].clean_title.toLowerCase();
       if ((sec.aliases || []).some((al) => tl.includes(al.toLowerCase()) || al.toLowerCase().includes(tl))) return [i, lvl1[i].block_id];
     }
+    const subHit = doc.headings.find((h) => h.level === 2 && h.canonical_key === sec.canonical_key);
+    if (subHit) {
+      const subPos = doc.blocks.findIndex((b) => b.block_id === subHit.block_id);
+      const precIdx = Math.max(0, lvl1.filter((h) => doc.blocks.findIndex((b) => b.block_id === h.block_id) < subPos).length - 1);
+      return [precIdx, subHit.block_id];
+    }
+    if (sec.canonical_key === 'tentative' && doc.tables.some((t) => t.table_type === 'tentative')) {
+      const detIndices = lvl1.map((h, idx) => (h.canonical_key === 'details' ? idx : -1)).filter((x) => x >= 0);
+      if (detIndices.length >= 2) return [detIndices[1], lvl1[detIndices[1]].block_id];
+    }
     return null;
   };
 
@@ -715,13 +798,14 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       const gaps = [];
       for (let i = 1; i < pNums.length; i++) {
         if (pNums[i][0] - pNums[i - 1][0] > 1) gaps.push(`jumps from ${pNums[i - 1][0]} to ${pNums[i][0]} (${pNums[i][1]})`);
+        else if (pNums[i][0] === pNums[i - 1][0]) gaps.push(`duplicate number ${pNums[i][0]} (${pNums[i][1]})`);
       }
       if (gaps.length) {
         addIssue({
           id: nid('str'), category: 'structure_signatories', severity: 'warning', code: 'SECTION_NUMBERING_GAP',
-          title: 'Section numbering has a gap or skipped number', message: `Detected non-consecutive numbering: ${gaps.join('; ')}.`,
+          title: 'Section numbering has a gap or duplicate number', message: `Detected non-consecutive section numbering: ${gaps.join('; ')}.`,
           expected: 'Sequential section numbers (1, 2, 3, ...)', found: pNums.map((x) => x[0]).join(', '),
-          location: 'Section Headings', fix_steps: 'Renumber section headings sequentially from 1.', block_id: pNums[0][2]
+          location: 'Section Headings', fix_steps: 'Renumber section headings sequentially from 1 with no skips or duplicates.', block_id: pNums[0][2]
         });
       }
     }
@@ -730,7 +814,7 @@ export function checkProposalDoc(doc, tpl, options = {}) {
   const colMatch = (expCol, hdrs) => {
     const exp = expCol.toLowerCase().trim(), j = hdrs.map((h) => h.toLowerCase().trim());
     if (j.some((h) => h && (h.includes(exp) || exp.includes(h)))) return true;
-    const syns = [['time', 'masa', 'session'], ['tentative', 'tentatives', 'activity', 'topic', 'perkara'], ['matric', 'matrik'], ['position', 'role', 'jawatan'], ['particular', 'item', 'butiran'], ['amount', 'total', 'price', 'jumlah', 'rm'], ['name', 'nama']];
+    const syns = [['time', 'masa', 'session'], ['tentative', 'tentatives', 'activity', 'topic', 'programme', 'program', 'perkara'], ['matric', 'matrik'], ['position', 'role', 'jawatan'], ['particular', 'item', 'butiran'], ['amount', 'total', 'price', 'jumlah', 'rm'], ['name', 'nama']];
     return syns.some((g) => g.some((k) => exp.includes(k)) && j.some((h) => g.some((k) => h.includes(k))));
   };
 
@@ -753,14 +837,24 @@ export function checkProposalDoc(doc, tpl, options = {}) {
         fix_steps: `Add the ${rt.label} from the official HLP sample.`
       });
     } else if ((rt.expected_columns || []).length) {
-      const allH = matches.flatMap((m) => m.headers);
-      const missC = rt.expected_columns.filter((c) => !colMatch(c, allH));
+      let colPool = matches;
+      if (rt.table_type === 'budget') {
+        const expOnly = matches.filter((m) => m.budget_kind !== 'income');
+        if (expOnly.length) colPool = expOnly;
+      }
+      const allH = colPool.flatMap((m) => m.headers);
+      let missC = rt.expected_columns.filter((c) => !colMatch(c, allH));
+      if (rt.table_type === 'tentative' && missC.length) {
+        const hasTimeSched = colMatch('time', allH) && (colMatch('activity', allH) || colMatch('tentative', allH));
+        const hasSessionSched = colMatch('session', allH) && colMatch('date', allH) && (colMatch('topic', allH) || colMatch('day', allH));
+        if (hasTimeSched || hasSessionSched) missC = [];
+      }
       if (missC.length) {
         addIssue({
           id: nid('str'), category: 'structure_signatories', severity: 'warning', code: 'TABLE_MISSING_COLUMNS',
           title: `${rt.label} missing column(s): ${missC.join(', ')}`, message: 'Expected table column(s) missing.',
-          expected: rt.expected_columns.join(', '), found: matches[0].headers.join(', '),
-          location: `Page ${matches[0].page_hint} (${rt.label})`, fix_steps: `Include columns: ${missC.join(', ')}.`, block_id: matches[0].block_id
+          expected: rt.expected_columns.join(', '), found: colPool[0].headers.join(', '),
+          location: `Page ${colPool[0].page_hint} (${rt.label})`, fix_steps: `Include columns: ${missC.join(', ')}.`, block_id: colPool[0].block_id
         });
       } else {
         passed.push({ id: nid('strp'), category: 'structure_signatories', title: `${rt.label} structure verified`, detail: `Found ${matches.length} matching table(s).`, block_id: matches[0].block_id });
@@ -818,7 +912,7 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       if (!role.required) continue;
       const cands = [role.role_label, ...(role.aliases || [])].filter(Boolean);
       const matchingCells = appCells.filter((c) =>
-        cands.some((cd) => c.raw_cell.toLowerCase().includes(cd.toLowerCase()))
+        c.role_label === role.role_label || cands.some((cd) => c.raw_cell.toLowerCase().includes(cd.toLowerCase()))
       );
       if (!matchingCells.length && !cands.some((c) => appText.includes(c.toLowerCase()))) {
         missSig++;
@@ -829,24 +923,29 @@ export function checkProposalDoc(doc, tpl, options = {}) {
           fix_steps: `Add '${role.role_label}' signature slot.`, block_id: appBid
         });
       } else {
-        const matchBlob = matchingCells.map((c) => c.raw_cell.toLowerCase()).join(' ') || appText;
-        if (role.expected_person_hint && !matchBlob.includes(role.expected_person_hint.toLowerCase())) {
+        let bestCell = matchingCells[0] || null;
+        if (role.expected_person_hint && matchingCells.length > 1) {
+          const hitCell = matchingCells.find((c) => personNameMatches(role.expected_person_hint, c.raw_cell));
+          if (hitCell) bestCell = hitCell;
+        }
+        const matchBlob = bestCell ? bestCell.raw_cell : (matchingCells.map((c) => c.raw_cell).join(' ') || appText);
+        const allRoleBlob = matchingCells.map((c) => c.raw_cell).join(' ') || appText;
+        if (role.expected_person_hint && !personNameMatches(role.expected_person_hint, allRoleBlob)) {
           addIssue({
             id: nid('sig'), category: 'structure_signatories', severity: 'warning', code: 'SIGNATORY_PERSON_DIFFERS',
             title: `Verify signatory name for ${role.role_label}`, message: `Sample lists '${role.expected_person_hint}'.`,
-            expected: role.expected_person_hint, found: matchingCells[0]?.person || 'Different name or placeholder', location: 'Approval Section',
-            fix_steps: `Confirm current holder for ${role.role_label} (sample lists ${role.expected_person_hint}).`, block_id: matchingCells[0]?.block_id || appBid
+            expected: role.expected_person_hint, found: bestCell?.person || 'Different name or placeholder', location: 'Approval Section',
+            fix_steps: `Confirm current holder for ${role.role_label} (sample lists ${role.expected_person_hint}).`, block_id: bestCell?.block_id || appBid
           });
         }
         if (sr.check_signatory_titles !== false && role.expected_title_hint && !/\[position\]/i.test(role.expected_title_hint)) {
-          const titleWords = significantTokens(role.expected_title_hint).filter((w) => w.length >= 4 && !['iium', 'gombak', 'campus', 'centre'].includes(w));
-          if (titleWords.length && !titleWords.some((w) => matchBlob.includes(w))) {
+          if (!sigTitleMatches(role.expected_title_hint, matchBlob)) {
             addIssue({
               id: nid('sig'), category: 'structure_signatories', severity: 'warning', code: 'SIGNATORY_TITLE_MISMATCH',
               title: `Verify officer designation for ${role.role_label}`,
               message: `Sample specifies '${role.expected_title_hint}' for this signatory slot.`,
-              expected: role.expected_title_hint, found: matchingCells[0]?.title || 'Designation not detected or differs',
-              location: 'Approval Section', fix_steps: `Verify officer designation under '${role.role_label}' matches CCC requirements.`, block_id: matchingCells[0]?.block_id || appBid
+              expected: role.expected_title_hint, found: bestCell?.title || 'Designation not detected or differs',
+              location: 'Approval Section', fix_steps: `Verify officer designation under '${role.role_label}' matches CCC requirements.`, block_id: bestCell?.block_id || appBid
             });
           }
         }
@@ -876,13 +975,21 @@ export function checkProposalDoc(doc, tpl, options = {}) {
   // =========================================================================
   if (san.detect_placeholders) {
     let phHits = 0;
+    let inAppSec = false;
     const blankGroups = new Map();
 
     for (const b of doc.blocks) {
       const txt = b.text || '';
       if (!txt) continue;
+      if (b.kind === 'heading') {
+        const ck = canonicalizeHeadingTitle(txt);
+        if (ck === 'approval') inAppSec = true;
+        else if (inAppSec) inAppSec = false;
+        continue;
+      }
       const loc = b.kind === 'cover_field' ? 'Cover Page' : `Page ${b.page_hint}`;
       if (/(?:_{4,}|…{3,}|\.{7,})/.test(txt)) {
+        if (inAppSec || /(?:prepared|checked|verified|recommended|acknowledge|approved)\s*by/i.test(txt)) continue;
         phHits++;
         if (!blankGroups.has(loc)) blankGroups.set(loc, []);
         blankGroups.get(loc).push({ block_id: b.block_id, text: txt });
@@ -900,6 +1007,7 @@ export function checkProposalDoc(doc, tpl, options = {}) {
         continue;
       }
       if (b.kind === 'paragraph' && /^(name\s+of\s+programme|day|date|time|venue|speaker|participants|organiser|organizer|proposal\s+on)\s*:\s*$/i.test(txt)) {
+        if (inAppSec && /^(?:date|tarikh)\s*:\s*$/i.test(txt)) continue;
         phHits++;
         addIssue({
           id: nid('san'), category: 'sanity_checks', severity: 'must_fix', code: 'EMPTY_DETAIL_FIELD',
@@ -972,7 +1080,7 @@ export function checkProposalDoc(doc, tpl, options = {}) {
     }
     return null;
   };
-  const detTitle = getDet(['name of programme', 'name of program', 'title', 'nama program']);
+  const detTitle = getDet(['name of programme', 'name of program', 'programme title', 'title', 'nama program']);
   const detDateStr = getDet(['date', 'tarikh']);
   const detTimeStr = getDet(['time', 'masa']);
   const detVenueStr = getDet(['venue', 'tempat', 'platform']);
@@ -981,7 +1089,14 @@ export function checkProposalDoc(doc, tpl, options = {}) {
 
   if (san.check_cover_details_consistency !== false) {
     let crossErrs = 0;
-    const covTitle = covFieldsLower['proposal on'] || covFieldsLower['title'] || covFieldsLower['programme name'];
+    let covTitle = covFieldsLower['proposal on'] || covFieldsLower['title'] || covFieldsLower['programme name'];
+    if (!covTitle) {
+      const cand = coverZoneBlocks.find((b) => {
+        const t = (b.text || '').trim();
+        return t.length >= 8 && t.length <= 140 && !/^(name of|date|time|venue|organi|international islamic|huffaz leadership|credited co-curricular|tawhidic|ummatic)/i.test(t) && !t.startsWith('[');
+      });
+      if (cand) covTitle = cand.text.trim();
+    }
     if (covTitle && detTitle && !isPlaceholderVal(covTitle) && !isPlaceholderVal(detTitle)) {
       const covToks = new Set(significantTokens(coverCorpus));
       const detToks = significantTokens(detTitle);
@@ -1148,6 +1263,16 @@ export function checkProposalDoc(doc, tpl, options = {}) {
         }
         const descTxt = descVal || row.join(' ');
         const amtTxt = totCol < row.length ? row[totCol].trim() : (row[row.length - 1]?.trim() || '');
+        if (san.check_budget_math && amtTxt && /\bR\s*\d[\d,]*(?:\.\d{2})?\b/i.test(amtTxt)) {
+          addIssue({
+            id: nid('san'), category: 'sanity_checks', severity: 'warning', code: 'MALFORMED_CURRENCY_TYPO',
+            title: `Currency typo '${amtTxt}' (missing 'M' in RM)`,
+            message: `Budget cell '${amtTxt}' is missing 'M' in 'RM'.`,
+            expected: amtTxt.replace(/\bR\s*(\d)/i, 'RM $1'), found: amtTxt,
+            location: `${loc}, Row ${rIdx}`,
+            fix_steps: `Update '${amtTxt}' to '${amtTxt.replace(/\bR\s*(\d)/i, 'RM $1')}'.`, block_id: tbl.block_id
+          });
+        }
         const rowAmt = parseMoney(amtTxt);
         if (!descTxt && rowAmt === null) { emptyItems++; return; }
 
@@ -1378,10 +1503,9 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       const bad = [], filled = [];
       for (const r of tbl.rows.slice(1)) {
         const val = (r[mCol] || '').trim();
-        if (val) {
-          filled.push(val);
-          if (!/^(?:\d{7}|[gG]\d{6,7})$/.test(val)) bad.push(val);
-        }
+        if (!val || /^(?:number|matric|no\.?)$/i.test(val)) continue;
+        filled.push(val);
+        if (!/^(?:\d{7}|[gG]\d{6,7})$/.test(val)) bad.push(val);
       }
       if (bad.length) {
         addIssue({

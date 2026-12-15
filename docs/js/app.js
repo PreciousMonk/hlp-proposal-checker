@@ -20,6 +20,7 @@ import {
 
 const BUNDLED_SAMPLES = new Set([
   'HLP_Proposal_Template.docx',
+  'HLP_CCC_Standard_Proposal_Template.docx',
   'CCC_Proposal_Maqasid_Quran_Tafsir.docx',
 ]);
 
@@ -44,6 +45,9 @@ const state = {
 
   view: 'checker', // 'checker' | 'history' | 'admin'
   selectedTplId: null,
+  tplSearch: '',
+  tplCategory: 'all',
+  adminSearch: '',
   draftFile: null,
   rawDraftBytes: null,
   checking: false,
@@ -275,25 +279,62 @@ function renderCheckerSetup() {
       <div class="card">
         <div class="step-kicker">Step 1 of 2</div>
         <h2 class="card-title">Select Approved Sample Format</h2>
-        <div class="tpl-list">
-          ${state.templates
-            .map((t) => {
-              const isSel = t.id === selected.id;
-              return `
-                <button type="button" class="tpl-opt ${isSel ? 'selected' : ''}" data-action="select-tpl" data-id="${esc(t.id)}">
-                  <div class="tpl-opt-top">
-                    <span class="tpl-opt-name">${esc(t.name)}</span>
-                    <span class="badges">
-                      ${t.is_default ? '<span class="tag tag-teal">Default</span>' : ''}
-                      <span class="tag tag-gold">${esc(t.category || 'HLP')}</span>
-                    </span>
-                  </div>
-                  <p class="tpl-opt-desc">${esc(t.description || 'Official HLP proposal sample format.')}</p>
-                </button>
-              `;
-            })
-            .join('')}
-        </div>
+        ${(() => {
+          const cats = [...new Set(state.templates.map((t) => t.category || 'HLP').filter(Boolean))];
+          const q = (state.tplSearch || '').trim().toLowerCase();
+          const filteredTpls = state.templates.filter((t) => {
+            if (state.tplCategory !== 'all' && (t.category || 'HLP') !== state.tplCategory) return false;
+            if (q && ![t.name, t.category, t.description, t.filename].some((v) => (v || '').toLowerCase().includes(q))) return false;
+            return true;
+          });
+          return `
+            <div class="tpl-toolbar">
+              ${
+                state.templates.length >= 3
+                  ? `<input id="tpl-search-input" class="tpl-search" type="search" placeholder="Search sample formats..." value="${esc(state.tplSearch)}" />`
+                  : ''
+              }
+              ${
+                cats.length > 1
+                  ? `<div class="tpl-cat-bar">
+                      <button type="button" class="tpl-cat-pill ${state.tplCategory === 'all' ? 'active' : ''}" data-action="filter-tpl-cat" data-cat="all">All (${state.templates.length})</button>
+                      ${cats
+                        .map(
+                          (c) => `<button type="button" class="tpl-cat-pill ${state.tplCategory === c ? 'active' : ''}" data-action="filter-tpl-cat" data-cat="${esc(c)}">${esc(c)}</button>`
+                        )
+                        .join('')}
+                    </div>`
+                  : ''
+              }
+            </div>
+            <div class="tpl-list">
+              ${
+                filteredTpls.length
+                  ? filteredTpls
+                      .map((t) => {
+                        const isSel = t.id === selected.id;
+                        return `
+                          <button type="button" class="tpl-opt ${isSel ? 'selected' : ''}" data-action="select-tpl" data-id="${esc(t.id)}">
+                            <div class="tpl-opt-top">
+                              <span class="tpl-opt-name">${esc(t.name)}</span>
+                              <span class="badges">
+                                ${t.is_default ? '<span class="tag tag-teal">Default</span>' : ''}
+                                <span class="tag tag-gold">${esc(t.category || 'HLP')}</span>
+                              </span>
+                            </div>
+                            <p class="tpl-opt-desc">${esc(t.description || 'Official HLP proposal sample format.')}</p>
+                          </button>
+                        `;
+                      })
+                      .join('')
+                  : `<div style="padding:1rem;text-align:center;color:var(--ink-muted);font-size:0.84rem;border:1px dashed var(--border);border-radius:12px">
+                      No sample format matches your filter.
+                      <div style="margin-top:0.5rem"><button type="button" class="btn btn-secondary btn-sm" data-action="clear-tpl-filter">Reset Filter</button></div>
+                    </div>`
+              }
+            </div>
+          `;
+        })()}
 
         <div class="spec-strip">
           <div class="spec-grid">
@@ -321,7 +362,7 @@ function renderCheckerSetup() {
             </span>
             ${
               isOnlineSample
-                ? `<a class="btn btn-secondary btn-sm" href="./samples/${encodeURIComponent(selected.filename)}" download="${esc(selected.filename)}">&#11015; Download Sample (.docx)</a>`
+                ? `<a class="btn btn-secondary btn-sm" href="./samples/${encodeURIComponent(selected.filename)}" download="${esc(selected.filename)}">&#11015; Download Sample (.${esc(selected.file_type === 'pdf' ? 'pdf' : 'docx')})</a>`
                 : `<span class="tag">Admin Browser Draft</span>`
             }
           </div>
@@ -1167,8 +1208,18 @@ function renderAdminView() {
       <div class="card">
         <div class="step-kicker">Active Formats (${state.templates.length})</div>
         <h2 class="card-title">Published Sample Proposals</h2>
+        ${
+          state.templates.length >= 3
+            ? `<div class="tpl-toolbar"><input id="admin-tpl-search" class="tpl-search" type="search" placeholder="Search admin samples..." value="${esc(state.adminSearch)}" /></div>`
+            : ''
+        }
         <div class="tpl-list">
           ${state.templates
+            .filter((t) => {
+              const q = (state.adminSearch || '').trim().toLowerCase();
+              if (!q) return true;
+              return [t.name, t.category, t.description, t.filename].some((v) => (v || '').toLowerCase().includes(q));
+            })
             .map(
               (t) => `
               <div class="tpl-opt" style="cursor:default">
@@ -1192,7 +1243,7 @@ function renderAdminView() {
                   }
                   ${
                     BUNDLED_SAMPLES.has(t.filename) || t.sample_available_online
-                      ? `<a class="btn btn-secondary btn-sm" href="./samples/${encodeURIComponent(t.filename)}" download="${esc(t.filename)}">&#11015; .docx</a>`
+                      ? `<a class="btn btn-secondary btn-sm" href="./samples/${encodeURIComponent(t.filename)}" download="${esc(t.filename)}">&#11015; .${esc(t.file_type === 'pdf' ? 'pdf' : 'docx')}</a>`
                       : ''
                   }
                   ${
@@ -1209,29 +1260,33 @@ function renderAdminView() {
       </div>
 
       <div class="card">
-        <div class="step-kicker">Add Official Sample</div>
-        <h2 class="card-title">Upload New Sample Proposal (.docx)</h2>
+        <div class="step-kicker">Add Official Sample(s)</div>
+        <h2 class="card-title">Upload New Sample Proposal(s) (.docx or .pdf)</h2>
         <form id="admin-upload-form" class="form-col">
           <div>
-            <label class="field-lbl" for="adm-file">Sample .docx File</label>
-            <input id="adm-file" type="file" accept=".docx" class="input" required />
+            <label class="field-lbl" for="adm-file">Sample .docx / .pdf File(s)</label>
+            <input id="adm-file" type="file" accept=".docx,.pdf" multiple class="input" required />
+            <div style="font-size:0.74rem;color:var(--ink-soft);margin-top:0.2rem">Select one file or batch-select multiple sample proposals at once.</div>
           </div>
           <div>
-            <label class="field-lbl" for="adm-name">Display Title</label>
-            <input id="adm-name" class="input" placeholder="e.g. HLP Community Outreach Proposal 2027" required />
+            <label class="field-lbl" for="adm-name">Display Title <span style="font-weight:400;color:var(--ink-soft)">(optional for batch upload)</span></label>
+            <input id="adm-name" class="input" placeholder="Leave blank to auto-name from filename(s)" />
           </div>
           <div>
             <label class="field-lbl" for="adm-cat">Category</label>
-            <input id="adm-cat" class="input" value="HLP Internal" />
+            <input id="adm-cat" class="input" value="HLP Internal" placeholder="e.g. HLP Internal, HLP → CCC, CCC / CCAP, Camp" />
           </div>
           <div>
             <label class="field-lbl" for="adm-desc">Notes for Programme Secretaries</label>
-            <textarea id="adm-desc" rows="2" class="textarea" placeholder="When should PMs & secretaries select this format?"></textarea>
+            <textarea id="adm-desc" rows="2" class="textarea" placeholder="When should PMs &amp; secretaries select this format?"></textarea>
           </div>
           <label style="font-size:0.83rem">
-            <input id="adm-def" type="checkbox" /> Make this the default sample format
+            <input id="adm-def" type="checkbox" /> Make the uploaded sample default format
           </label>
-          <button type="submit" class="btn btn-primary btn-full">Parse Sample &amp; Stage Update</button>
+          <div class="privacy-note">
+            <strong>Privacy tip:</strong> Remove student phone numbers, matric numbers, and personal signatures before clicking <em>Publish Live to Website</em>.
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Parse Sample(s) &amp; Stage Update</button>
         </form>
       </div>
     </div>
@@ -1331,6 +1386,12 @@ function bindDynamicControls() {
     });
   }
 
+  const tplSearchEl = document.getElementById('tpl-search-input');
+  if (tplSearchEl) tplSearchEl.addEventListener('input', (e) => setState({ tplSearch: e.target.value }));
+
+  const admSearchEl = document.getElementById('admin-tpl-search');
+  if (admSearchEl) admSearchEl.addEventListener('input', (e) => setState({ adminSearch: e.target.value }));
+
   const catSel = document.getElementById('cat-filter-select');
   if (catSel) catSel.addEventListener('change', (e) => setState({ catFilter: e.target.value }));
 
@@ -1361,43 +1422,56 @@ function bindDynamicControls() {
   if (upForm) {
     upForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const f = document.getElementById('adm-file').files?.[0];
-      const nm = document.getElementById('adm-name').value.trim();
+      const files = Array.from(document.getElementById('adm-file').files || []);
+      const customName = document.getElementById('adm-name').value.trim();
       const cat = document.getElementById('adm-cat').value.trim() || 'HLP Internal';
       const desc = document.getElementById('adm-desc').value.trim();
       const isDef = document.getElementById('adm-def').checked;
-      if (!f || !nm) return;
+      if (!files.length) return;
       try {
-        const rawBuf = await f.arrayBuffer();
-        const rawBytes = new Uint8Array(rawBuf.slice(0));
-        const parsed = await parseDocxBytes(rawBuf, f.name);
-        const { rules, sample_summary } = extractRulesFromDoc(parsed);
-        const id = 'tpl-' + Math.random().toString(36).slice(2, 10);
-        const newTpl = {
-          id,
-          name: nm,
-          category: cat,
-          description: desc,
-          filename: f.name,
-          file_type: 'docx',
-          is_default: isDef,
-          sample_available_online: false,
-          sample_summary,
-          rules,
-        };
-        state.pendingSampleFiles.set(f.name, rawBytes);
-        const next = (isDef ? state.templates.map((t) => ({ ...t, is_default: false })) : state.templates).concat([newTpl]);
+        const created = [];
+        for (let idx = 0; idx < files.length; idx++) {
+          const f = files[idx];
+          const lower = f.name.toLowerCase();
+          const isPdf = lower.endsWith('.pdf');
+          const isDocx = lower.endsWith('.docx');
+          if (!isPdf && !isDocx) throw new Error(`Unsupported file "${f.name}". Upload .docx or .pdf samples.`);
+          const rawBuf = await f.arrayBuffer();
+          const rawBytes = new Uint8Array(rawBuf.slice(0));
+          const parsed = isPdf ? await parsePdfBytes(rawBuf, f.name) : await parseDocxBytes(rawBuf, f.name);
+          const { rules, sample_summary } = extractRulesFromDoc(parsed);
+          const autoNm = f.name.replace(/\.(docx|pdf)$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+          const nm = (files.length === 1 && customName) ? customName : (autoNm || f.name);
+          const id = 'tpl-' + Math.random().toString(36).slice(2, 10);
+          const makeDef = isDef && idx === 0;
+          state.pendingSampleFiles.set(f.name, rawBytes);
+          created.push({
+            id,
+            name: nm,
+            category: cat,
+            description: desc || `${isPdf ? 'PDF' : 'Word'} sample (${sample_summary.section_count} sections).`,
+            filename: f.name,
+            file_type: isPdf ? 'pdf' : 'docx',
+            is_default: makeDef,
+            sample_available_online: false,
+            sample_summary,
+            rules,
+          });
+        }
+        const base = isDef ? state.templates.map((t) => ({ ...t, is_default: false })) : state.templates;
+        const next = base.concat(created);
         saveAdminDraftTemplates(next);
+        const defNew = created.find((c) => c.is_default);
         setState({
           templates: next,
           hasLocalDraft: true,
-          selectedTplId: isDef ? id : state.selectedTplId,
+          selectedTplId: defNew ? defNew.id : state.selectedTplId,
           showPublishPanel: true,
-          adminMsg: `Parsed "${nm}" (${sample_summary.section_count} sections). Click "Publish Live to Website" above to roll it out to all PMs & Secretaries.`,
+          adminMsg: `Parsed & staged ${created.length} sample(s): ${created.map((c) => c.name).join(', ')}. Click "Publish Live to Website" above to roll out to all PMs & Secretaries.`,
           adminErr: null,
         });
       } catch (err) {
-        setState({ adminErr: err?.message || 'Failed to parse sample .docx.', adminMsg: null });
+        setState({ adminErr: err?.message || 'Failed to parse uploaded sample(s).', adminMsg: null });
       }
     });
   }
@@ -1431,6 +1505,11 @@ function bindDynamicControls() {
 }
 
 function render() {
+  const activeEl = document.activeElement;
+  const focusId = activeEl && ['tpl-search-input', 'admin-tpl-search'].includes(activeEl.id) ? activeEl.id : null;
+  const selStart = focusId ? activeEl.selectionStart : null;
+  const selEnd = focusId ? activeEl.selectionEnd : null;
+
   const app = document.getElementById('app');
   if (state.loading) {
     app.innerHTML = `<div style="padding:3rem;text-align:center;color:var(--ink-muted)">Loading HLP Proposal Checker...</div>`;
@@ -1461,6 +1540,15 @@ function render() {
     ${renderSlipModal()}
   `;
   bindDynamicControls();
+  if (focusId) {
+    const restored = document.getElementById(focusId);
+    if (restored) {
+      restored.focus();
+      if (typeof selStart === 'number' && typeof restored.setSelectionRange === 'function') {
+        restored.setSelectionRange(selStart, selEnd ?? selStart);
+      }
+    }
+  }
 }
 
 window.addEventListener('afterprint', () => {
@@ -1476,6 +1564,10 @@ document.getElementById('app').addEventListener('click', async (e) => {
     setState({ view: el.getAttribute('data-view'), showWaModal: false, showSlipModal: false, showFixModal: false });
   } else if (act === 'select-tpl') {
     setState({ selectedTplId: el.getAttribute('data-id') });
+  } else if (act === 'filter-tpl-cat') {
+    setState({ tplCategory: el.getAttribute('data-cat') || 'all' });
+  } else if (act === 'clear-tpl-filter') {
+    setState({ tplSearch: '', tplCategory: 'all', adminSearch: '' });
   } else if (act === 'clear-file') {
     setState({ draftFile: null, rawDraftBytes: null, error: null });
   } else if (act === 'run-check') {

@@ -225,7 +225,7 @@ def test_seed_templates_loaded(client):
     res = client.get("/api/templates")
     assert res.status_code == 200
     tpls = res.json()
-    assert len(tpls) == 2
+    assert len(tpls) == 3
     ids = {t["id"] for t in tpls}
     assert "hlp-standard" in ids
     assert "ccc-ccap-madani" in ids
@@ -310,7 +310,8 @@ def test_check_ccc_against_hlp_template_detects_format_differences(client):
     body = res.json()
     codes = {i["code"] for i in body["issues"]}
     assert "MARGIN_MISMATCH" in codes
-    assert "MISSING_COVER_LOGOS" in codes
+    assert "INCONSISTENT_SECTION_MARGINS" in codes
+    assert "HEADINGS_NOT_BOLD" in codes
 
 
 def test_compliant_synthetic_docx_is_ready(client, tmp_path):
@@ -451,4 +452,147 @@ def test_refreshment_cap_and_table_font_and_signatory_order_and_cover_mismatch(c
     assert "SIGNATORY_ORDER_WRONG" in codes
     assert "COVER_DETAILS_MISMATCH" in codes
     assert "TABLE_FONT_MISMATCH" in codes
+
+
+def test_hlp_ccc_standard_seed_and_fuzzy_signatories_and_approval_exemptions(client, tmp_path):
+    from datetime import date, timedelta
+    from PIL import Image
+
+    tpl_res = client.get("/api/templates/hlp-ccc-standard")
+    assert tpl_res.status_code == 200
+    tpl = tpl_res.json()
+    assert len(tpl["rules"]["structure_rules"]["signatory_roles"]) == 6
+
+    target_dt = date.today() + timedelta(days=45)
+    target_date_str = target_dt.strftime("%d %B %Y")
+    target_weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][target_dt.weekday()]
+
+    p = tmp_path / "hlp_ccc_valid.docx"
+    d = docx.Document()
+    sec = d.sections[0]
+    sec.page_width = docx.shared.Mm(210)
+    sec.page_height = docx.shared.Mm(297)
+    sec.top_margin = Inches(1.0)
+    sec.bottom_margin = Inches(1.0)
+    sec.left_margin = Inches(1.0)
+    sec.right_margin = Inches(1.0)
+    style = d.styles["Normal"]
+    style.font.name = "Times New Roman"
+    style.font.size = Pt(12)
+
+    img_path = tmp_path / "logo1.png"
+    Image.new("RGB", (120, 40), (7, 105, 102)).save(img_path)
+    p_logo = d.add_paragraph()
+    p_logo.add_run().add_picture(str(img_path), width=Inches(1.6))
+
+    for lbl, val in [
+        ("Proposal On:", "HLP Quranic Resilience Workshop"),
+        ("Date:", target_date_str),
+        ("Time:", "8:30 AM - 4:30 PM"),
+        ("Venue:", "Main Auditorium, IIUM Gombak"),
+        ("Organiser:", "Huffaz Leadership Program (HLP)"),
+    ]:
+        cp = d.add_paragraph(f"{lbl} {val}")
+        cp.runs[0].font.name = "Times New Roman"
+        cp.runs[0].font.size = Pt(14)
+
+    d.add_page_break()
+
+    sections = [
+        ("1. INTRODUCTION", "This programme introduces students to Quranic leadership resilience at IIUM."),
+        ("2. BACKGROUND", "Built upon previous HLP cohorts in collaboration with Credited Co-Curricular Centre."),
+        ("3. OBJECTIVES OF THE PROGRAMME", "1. Foster Quranic leadership.\n2. Cultivate resilience."),
+        ("4. PROGRAMME IMPACT", "Aligned with MADANI S.C.R.I.P.T: Sustainability, Care & Compassion, Respect, Innovation, Prosperity, Trust."),
+        (
+            "5. DETAILS OF THE PROGRAMME",
+            f"Name of Programme: HLP Quranic Resilience Workshop\nDay: {target_weekday}\nDate: {target_date_str}\nTime: 8:30 AM - 4:30 PM\nVenue: Main Auditorium, IIUM Gombak\nSpeaker: Dr. Ahmad Kamil\nParticipants: 80 IIUM Students",
+        ),
+    ]
+    for title, body in sections:
+        hp = d.add_paragraph()
+        hr = hp.add_run(title)
+        hr.bold = True
+        for line in body.split("\n"):
+            d.add_paragraph(line)
+
+    d.add_paragraph().add_run("6. PROGRAMME SCHEDULE").bold = True
+    t_tent = d.add_table(rows=2, cols=2)
+    t_tent.rows[0].cells[0].text = "TIME"
+    t_tent.rows[0].cells[1].text = "PROGRAMME"
+    t_tent.rows[1].cells[0].text = "8:30 AM - 10:30 AM"
+    t_tent.rows[1].cells[1].text = "Opening & Keynote"
+
+    d.add_paragraph().add_run("7. COMMITTEE MEMBERS").bold = True
+    t_comm = d.add_table(rows=2, cols=4)
+    for idx, htxt in enumerate(["No.", "Name", "Matric No.", "Position"]):
+        t_comm.rows[0].cells[idx].text = htxt
+    t_comm.rows[1].cells[0].text = "1."
+    t_comm.rows[1].cells[1].text = "ALI BIN AHMAD"
+    t_comm.rows[1].cells[2].text = "2318203"
+    t_comm.rows[1].cells[3].text = "Programme Manager"
+
+    d.add_paragraph().add_run("8. BUDGET IMPLICATION").bold = True
+    t_bud = d.add_table(rows=3, cols=4)
+    for idx, htxt in enumerate(["No.", "Particulars", "Quantity", "Total (RM)"]):
+        t_bud.rows[0].cells[idx].text = htxt
+    t_bud.rows[1].cells[0].text = "1."
+    t_bud.rows[1].cells[1].text = "Speaker Honorarium"
+    t_bud.rows[1].cells[2].text = "1"
+    t_bud.rows[1].cells[3].text = "RM 250.00"
+    t_bud.rows[2].cells[1].text = "Total"
+    t_bud.rows[2].cells[3].text = "RM 250.00"
+
+    d.add_paragraph().add_run("9. CONCLUSION").bold = True
+    d.add_paragraph("We seek CCC approval for this programme.")
+
+    d.add_paragraph().add_run("10.0 APPROVAL").bold = True
+    d.add_paragraph("........................................")
+    d.add_paragraph("Date:")
+    t_app = d.add_table(rows=3, cols=2)
+    t_app.rows[0].cells[0].text = "Prepared by:\nALI BIN AHMAD\nProgramme Manager\nDate:"
+    t_app.rows[0].cells[1].text = "Acknowledge by:\nSITI NUR AISYAH\nAmeerah, Huffaz Leadership Programme\nDate:"
+    t_app.rows[1].cells[0].text = "Recommended by:\nPROF. DR. NURUL FADZLIN BT HASBULLAH\nHead, Huffaz Leadership Programme\nDate:"
+    t_app.rows[1].cells[1].text = "Recommended by:\nFAIZAL KAMAL BIN MOHAMAD\nSenior Assistant Director, CCC\nDate:"
+    t_app.rows[2].cells[0].text = "Recommended by:\nNORHASLINA BINTI MOHD SHARIF\nSenior Assistant Director, CCC\nDate:"
+    t_app.rows[2].cells[1].text = "Approved by:\nMADAM SHAHRIZAD BINTI SA-IDUL HAJ\nDirector, Credited Co-Curricular Centre\nDate:"
+    d.save(str(p))
+
+    with open(p, "rb") as f:
+        res = client.post(
+            "/api/check",
+            data={"template_id": "hlp-ccc-standard", "run_ai": "false"},
+            files={"file": ("hlp_ccc_valid.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+    assert res.status_code == 200
+    body = res.json()
+    codes = {i["code"] for i in body["issues"]}
+    assert "UNFILLED_BLANK_LINE" not in codes
+    assert "EMPTY_DETAIL_FIELD" not in codes
+    assert "MISSING_SIGNATORY_ROLE" not in codes
+    assert "SIGNATORY_PERSON_DIFFERS" not in codes
+    assert "SIGNATORY_ORDER_WRONG" not in codes
+    assert "TABLE_MISSING_COLUMNS" not in codes
+
+
+def test_malformed_currency_typo_and_single_day_tentative_table(client, tmp_path):
+    p = tmp_path / "typo_and_tent.docx"
+    _make_compliant_hlp_docx(p, days_ahead=45)
+    d = docx.Document(str(p))
+    # Change 2-col tentative column header to ["TIME", "PROGRAMME"]
+    d.tables[0].rows[0].cells[1].text = "PROGRAMME"
+    # Inject real-world currency prefix typo ("R300.00" instead of "RM 300.00")
+    d.tables[2].rows[1].cells[3].text = "R300.00"
+    d.save(str(p))
+
+    with open(p, "rb") as f:
+        res = client.post(
+            "/api/check",
+            data={"template_id": "hlp-standard", "run_ai": "false"},
+            files={"file": ("typo_and_tent.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+    assert res.status_code == 200
+    codes = {i["code"] for i in res.json()["issues"]}
+    assert "MALFORMED_CURRENCY_TYPO" in codes
+    assert "TABLE_MISSING_COLUMNS" not in codes
+
 

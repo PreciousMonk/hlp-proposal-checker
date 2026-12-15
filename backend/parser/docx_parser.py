@@ -259,7 +259,7 @@ def _classify_table(headers: list[str], rows: list[list[str]], heading_ctx: Opti
     all_joined = " ".join(" ".join(r) for r in rows[:8]).lower()
     ctx = (heading_ctx or "").lower()
 
-    if any(k in all_joined for k in ("prepared by", "checked by", "verified by", "approved by", "recommended by", "disediakan oleh", "disemak oleh", "disahkan oleh", "diluluskan oleh")):
+    if any(k in all_joined for k in ("prepared by", "checked by", "verified by", "acknowledge by", "acknowledged by", "endorsed by", "approved by", "recommended by", "disediakan oleh", "disemak oleh", "disahkan oleh", "diluluskan oleh")):
         return "approval"
     if any(k in header_joined for k in ("particular", "unit price", "amount", "expenditure", "total (rm)", "budget", "butiran", "perbelanjaan", "anggaran")) or any(
         k in ctx for k in ("expenditure", "budget", "financial", "belanjawan", "perbelanjaan", "fees", "income")
@@ -268,10 +268,18 @@ def _classify_table(headers: list[str], rows: list[list[str]], heading_ctx: Opti
             return "budget"
     if any(k in header_joined for k in ("matric", "position", "role", "committee", "jawatan", "no. matrik")):
         return "committee"
-    if any(k in header_joined for k in ("tentative", "tentatives", "activity", "session", "topic", "perkara", "aktiviti")) and any(
+    if any(k in header_joined for k in ("tentative", "tentatives", "activity", "programme", "program", "session", "topic", "perkara", "aktiviti")) and any(
         k in header_joined for k in ("time", "date", "masa", "tarikh", "session")
     ):
         return "tentative"
+    details_keys = ("name of programme", "name of program", "programme title", "program title", "venue", "date", "time", "day", "organiser", "organizer", "target participant")
+    if (
+        len(rows) >= 3
+        and len(rows[0]) == 2
+        and not any(k in header_joined for k in ("time", "masa", "session"))
+        and sum(1 for r in rows if any(k in (r[0] if r else "").lower() for k in details_keys)) >= 2
+    ):
+        return "details"
     if any(k in ctx for k in ("tentative", "schedule", "aturcara", "jadual")) and rows and len(rows[0]) >= 2:
         return "tentative"
     if any(k in ctx for k in ("committee", "jawatankuasa")):
@@ -329,11 +337,18 @@ def _is_heading_paragraph(
     num_ilvl: str,
     passed_cover: bool,
 ) -> tuple[bool, int]:
-    if not text or _BLANK_LINE_RE.match(text):
+    clean = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", text or "").strip()
+    if not clean or _BLANK_LINE_RE.match(clean):
         return False, 1
-    if text.startswith("*"):
+    if clean.startswith("*"):
         return False, 1
-    low = text.lower()
+    if re.match(r"^\d{1,2}[.:]\d{2}\s*(?:a\.?m\.?|p\.?m\.?)", clean, re.IGNORECASE):
+        return False, 1
+    if re.search(r"\b\d{7}\b", clean) or re.search(r"\b01\d[- ]?\d{7,8}\b", clean):
+        return False, 1
+    if re.match(r"^(?:appendix\b|speaker['’]?s\s+background|background\s+of\s+speaker)", clean, re.IGNORECASE):
+        return True, 2
+    low = clean.lower()
     st_low = (style_name or "").lower()
     sid_low = (style_id or "").lower()
 
@@ -342,21 +357,23 @@ def _is_heading_paragraph(
         return True, 2
 
     # Cover page titles before section 1
-    if not passed_cover and any(k in low for k in ("proposal on", "advancing ")) and not _NUMBERED_HEADING_RE.match(text):
+    if not passed_cover and any(k in low for k in ("proposal on", "advancing ")) and not _NUMBERED_HEADING_RE.match(clean):
         return False, 1
-    if low.startswith("proposal on") and len(text) < 80 and not _NUMBERED_HEADING_RE.match(text):
+    if low.startswith("proposal on") and len(clean) < 80 and not _NUMBERED_HEADING_RE.match(clean):
         return False, 1
 
     # Explicit Word Heading 1/2/3 styles (after cover or matching section keyword)
     if any(h in st_low or h in sid_low for h in ("heading 1", "heading 2", "heading 3", "heading1", "heading2", "heading3")):
-        if len(text) <= 130:
+        if len(clean) <= 130:
             if not passed_cover and not (has_num_pr or any(k in low for k in _SECTION_KEYWORDS)):
                 return False, 1
             return True, 1
 
     # Strip trailing template instruction notes before analyzing heading shape
-    num_prefix, core_clean = strip_heading_prefix_and_notes(text)
-    if num_prefix is not None and len(text) <= 160:
+    num_prefix, core_clean = strip_heading_prefix_and_notes(clean)
+    if num_prefix is not None and len(clean) <= 160:
+        if re.search(r"\.[1-9]", num_prefix):
+            return True, 2
         if _BLANK_LINE_RE.match(core_clean):
             return False, 1
         alpha_chars = [c for c in core_clean if c.isalpha()]
@@ -374,7 +391,7 @@ def _is_heading_paragraph(
             return True, 1
 
     # Auto-numbered ilvl 0 uppercase short heading
-    if has_num_pr and num_ilvl == "0" and len(text) <= 100 and any(k in low for k in _SECTION_KEYWORDS):
+    if has_num_pr and num_ilvl == "0" and len(clean) <= 100 and any(k in low for k in _SECTION_KEYWORDS):
         return True, 1
 
     return False, 1
@@ -487,7 +504,12 @@ def parse_docx(file_path: str, filename: Optional[str] = None) -> ParsedDocument
                     # Ignore field instruction text
                     if r.find("w:instrText", NS) is not None and r.find("w:t", NS) is None:
                         continue
-                    r_text = "".join(t.text or "" for t in r.findall("w:t", NS))
+                    r_text = "".join(
+                        (ch.text or "")
+                        if etree.QName(ch).localname == "t"
+                        else (" " if etree.QName(ch).localname in ("br", "cr", "tab") else "")
+                        for ch in r
+                    )
                     r_props = _extract_rpr_props(r.find("w:rPr", NS), theme_fonts)
                     eff_font = r_props.get("font") or p_rpr_override.get("font") or st_rpr.get("font")
                     eff_size = r_props.get("size_pt") or p_rpr_override.get("size_pt") or st_rpr.get("size_pt")
@@ -664,7 +686,12 @@ def parse_docx(file_path: str, filename: Optional[str] = None) -> ParsedDocument
                             for r in p.findall(".//w:r", NS):
                                 if r.find("w:instrText", NS) is not None and r.find("w:t", NS) is None:
                                     continue
-                                rt = "".join(t.text or "" for t in r.findall("w:t", NS))
+                                rt = "".join(
+                                    (ch.text or "")
+                                    if etree.QName(ch).localname == "t"
+                                    else (" " if etree.QName(ch).localname in ("br", "cr", "tab") else "")
+                                    for ch in r
+                                )
                                 rp = _extract_rpr_props(r.find("w:rPr", NS), theme_fonts)
                                 ef = rp.get("font") or cp_ov.get("font") or cst_rpr.get("font")
                                 es = rp.get("size_pt") or cp_ov.get("size_pt") or cst_rpr.get("size_pt")

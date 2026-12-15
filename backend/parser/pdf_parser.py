@@ -21,12 +21,42 @@ from backend.parser.schema import (
     ParsedHeading,
     ParsedTable,
     canonicalize_heading_title,
+    classify_budget_kind,
     normalize_font_name,
     strip_heading_prefix_and_notes,
 )
 
 _PT_TO_MM = 25.4 / 72.0
 _PT_TO_IN = 1.0 / 72.0
+_PDF_DATE_RE = re.compile(
+    r"\b(\d{1,2}\s+(?:jan|january|januari|feb|february|februari|mar|march|mac|apr|april|may|mei|jun|june|jul|july|julai|aug|august|ogos|sep|sept|september|oct|october|oktober|nov|november|dec|december|disember)\.?\s+\d{4}|\d{1,2}/\d{1,2}/\d{4})\b",
+    re.IGNORECASE,
+)
+
+
+def _compact_table_rows(rows: list[list[str]]) -> list[list[str]]:
+    non_empty_rows = [r for r in rows if any(c.strip() for c in r)]
+    if not non_empty_rows:
+        return []
+    max_cols = max(len(r) for r in non_empty_rows)
+    padded = [r + [""] * (max_cols - len(r)) for r in non_empty_rows]
+    keep_cols = [c for c in range(max_cols) if any(r[c].strip() for r in padded)]
+    if not keep_cols:
+        return []
+    compacted = [[r[c] for c in keep_cols] for r in padded]
+    if len(compacted) >= 2 and len(compacted[0]) >= 3:
+        changed = True
+        while changed and len(compacted[0]) >= 3:
+            changed = False
+            ncols = len(compacted[0])
+            for c in range(ncols - 1):
+                if all(not (r[c].strip() and r[c + 1].strip()) for r in compacted):
+                    for r in compacted:
+                        r[c] = r[c].strip() or r[c + 1].strip()
+                        del r[c + 1]
+                    changed = True
+                    break
+    return compacted
 
 
 def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
@@ -52,7 +82,9 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
     block_counter = 0
     passed_cover = False
     pending_cover_label: Optional[str] = None
+    saw_proposal_bare = False
     last_heading_ctx: Optional[str] = None
+    last_para_ctx: str = ""
 
     # First collect pdfplumber tables per page so we can include them per page
     plumber_tables_by_page: dict[int, list[list[list[str]]]] = {}
@@ -63,12 +95,13 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
                 cleaned_tables: list[list[list[str]]] = []
                 for tbl in raw_tables:
                     rows = [
-                        [re.sub(r"\s+", " ", (cell or "")).strip() for cell in row]
+                        [re.sub(r"[\u200b\u200c\u200d\ufeff]", "", re.sub(r"\s+", " ", (cell or ""))).strip() for cell in row]
                         for row in tbl
                         if row
                     ]
-                    if rows and any(any(c for c in r) for r in rows):
-                        cleaned_tables.append(rows)
+                    compacted = _compact_table_rows(rows)
+                    if compacted:
+                        cleaned_tables.append(compacted)
                 plumber_tables_by_page[pidx] = cleaned_tables
     except Exception:
         plumber_tables_by_page = {}
@@ -96,7 +129,8 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
             bx0, by0, bx1, by1 = blk["bbox"]
             for line in blk.get("lines", []):
                 spans = line.get("spans", [])
-                line_text = re.sub(r"\s+", " ", "".join(s.get("text", "") for s in spans)).strip()
+                raw_joined = "".join(s.get("text", "") for s in spans)
+                line_text = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", re.sub(r"\s+", " ", raw_joined)).strip()
                 if not line_text:
                     continue
                 lx0, ly0, lx1, ly1 = line["bbox"]
@@ -191,32 +225,49 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
             is_heading = False
             h_level = 1
             low = text.lower()
+            is_time_or_ident = (
+                bool(re.match(r"^\d{1,2}[.:]\d{2}\s*(?:a\.?m\.?|p\.?m\.?)", text, re.IGNORECASE))
+                or bool(re.search(r"\b\d{7}\b", text))
+                or bool(re.search(r"\b01\d[- ]?\d{7,8}\b", text))
+            )
             num_prefix, core_clean = strip_heading_prefix_and_notes(text)
-            if num_prefix is not None and len(text) <= 160:
-                if not _BLANK_LINE_RE.match(core_clean):
+            if not is_time_or_ident and not text.startswith("*"):
+                if re.match(r"^(?:appendix\b|speaker['’]?s\s+background|background\s+of\s+speaker)", text, re.IGNORECASE):
+                    is_heading = True
+                    h_level = 2
+                elif num_prefix is not None and len(text) <= 160:
+                    if re.search(r"\.[1-9]", num_prefix):
+                        is_heading = True
+                        h_level = 2
+                    elif not _BLANK_LINE_RE.match(core_clean):
+                        if text.endswith(":") and not any(k in core_clean.lower() for k in _SECTION_KEYWORDS):
+                            pass
+                        else:
+                            alpha = [c for c in core_clean if c.isalpha()]
+                            up_ratio = (sum(1 for c in alpha if c.isupper()) / len(alpha)) if alpha else 0.0
+                            if (is_bold or up_ratio >= 0.65) and not core_clean.lower().startswith("to "):
+                                is_heading = True
+                            elif any(k in core_clean.lower() for k in _SECTION_KEYWORDS) and len(core_clean.split()) <= 12:
+                                is_heading = True
+                elif len(core_clean) <= 90:
                     alpha = [c for c in core_clean if c.isalpha()]
                     up_ratio = (sum(1 for c in alpha if c.isupper()) / len(alpha)) if alpha else 0.0
-                    if (is_bold or up_ratio >= 0.65) and not core_clean.lower().startswith("to "):
+                    if up_ratio >= 0.85 and not text.endswith(":") and any(k in core_clean.lower() for k in _SECTION_KEYWORDS):
                         is_heading = True
-                    elif any(k in core_clean.lower() for k in _SECTION_KEYWORDS) and len(core_clean.split()) <= 12:
-                        is_heading = True
-            elif len(core_clean) <= 90 and not text.startswith("*"):
-                alpha = [c for c in core_clean if c.isalpha()]
-                up_ratio = (sum(1 for c in alpha if c.isupper()) / len(alpha)) if alpha else 0.0
-                if (up_ratio >= 0.85 or (is_bold and size and size >= 12.0)) and any(k in core_clean.lower() for k in _SECTION_KEYWORDS):
-                    is_heading = True
-                    if low.rstrip(":") in ("expenses", "fees"):
-                        h_level = 2
+                        if low.rstrip(":") in ("expenses", "fees"):
+                            h_level = 2
 
             kind = "paragraph"
             if is_heading and h_level == 1:
                 passed_cover = True
                 pending_cover_label = None
+                saw_proposal_bare = False
                 kind = "heading"
             elif is_heading and h_level == 2:
                 kind = "heading"
             elif not passed_cover and pidx == 0:
                 m_cov = _COVER_LABEL_RE.match(text)
+                is_bp = bool(re.search(r"(international islamic university|huffaz leadership|credited co-curricular|tawhidic|ummatic)", text, re.IGNORECASE))
                 if m_cov:
                     kind = "cover_field"
                     lbl = m_cov.group(1).strip().title()
@@ -224,13 +275,26 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
                     if val:
                         cover_fields[lbl] = val
                         pending_cover_label = None
+                        saw_proposal_bare = False
                     else:
                         cover_fields.setdefault(lbl, "")
                         pending_cover_label = lbl
+                        saw_proposal_bare = bool(re.match(r"^proposal\s*on$", text.strip(), re.IGNORECASE))
                 elif pending_cover_label:
                     kind = "cover_field"
                     cover_fields[pending_cover_label] = text
                     pending_cover_label = None
+                    saw_proposal_bare = False
+                elif saw_proposal_bare and 6 <= len(text) <= 150:
+                    kind = "cover_field"
+                    cover_fields["Proposal On"] = text
+                    saw_proposal_bare = False
+                elif _PDF_DATE_RE.search(text) and "Date" not in cover_fields and len(text) < 70:
+                    kind = "cover_field"
+                    cover_fields["Date"] = text
+                elif not _BLANK_LINE_RE.match(text) and not is_bp and "Proposal On" not in cover_fields and 8 <= len(text) <= 140:
+                    kind = "cover_field"
+                    cover_fields["Proposal On"] = text
 
             block_id = f"b-{block_counter}"
             block_counter += 1
@@ -255,6 +319,27 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
                     )
                 )
                 last_heading_ctx = clean_title
+                last_para_ctx = ""
+            elif kind == "heading" and h_level == 2:
+                _, clean_title = strip_heading_prefix_and_notes(text)
+                headings.append(
+                    ParsedHeading(
+                        block_id=block_id,
+                        raw_text=text,
+                        clean_title=clean_title,
+                        canonical_key=canonicalize_heading_title(clean_title),
+                        number_prefix=None,
+                        level=2,
+                        page_hint=pidx + 1,
+                        is_bold=is_bold,
+                        is_uppercase=False,
+                        font_family=font,
+                        font_size_pt=size,
+                    )
+                )
+                last_para_ctx = text
+            else:
+                last_para_ctx = text
 
             if kind == "paragraph" and not _BLANK_LINE_RE.match(text) and not text.startswith("*"):
                 if font:
@@ -282,13 +367,16 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
         for rows in plumber_tables_by_page.get(pidx, []):
             headers = rows[0] if rows else []
             ttype = _classify_table(headers, rows, last_heading_ctx)
+            b_kind = classify_budget_kind(last_heading_ctx, last_para_ctx, rows) if ttype == "budget" else None
             block_id = f"b-{block_counter}"
             block_counter += 1
             tables.append(
                 ParsedTable(
                     block_id=block_id,
                     table_type=ttype,  # type: ignore[arg-type]
+                    budget_kind=b_kind,
                     heading_context=last_heading_ctx,
+                    prev_paragraph_context=last_para_ctx,
                     headers=headers,
                     rows=rows,
                     page_hint=pidx + 1,
@@ -301,6 +389,7 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
                     page_hint=pidx + 1,
                     text="\n".join(" | ".join(r) for r in rows),
                     table_type=ttype,
+                    budget_kind=b_kind,
                     rows=rows,
                 )
             )

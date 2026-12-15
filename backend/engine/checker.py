@@ -51,7 +51,7 @@ def _col_semantic_match(expected_col: str, actual_headers: list[str]) -> bool:
         return True
     synonym_groups = [
         ("time", "masa", "session"),
-        ("tentative", "tentatives", "activity", "topic", "perkara", "aktiviti"),
+        ("tentative", "tentatives", "programme", "program", "activity", "topic", "perkara", "aktiviti"),
         ("matric", "matrik", "matric no", "matric number"),
         ("position", "role", "jawatan"),
         ("particular", "item", "butiran", "perkara", "description"),
@@ -166,7 +166,7 @@ def run_deterministic_checks(
 
     # 1.2 Page margins
     if lr.margins.enabled:
-        tol = lr.margins.tolerance_in + (0.15 if pm.margins_estimated else 0.0)
+        tol = max(lr.margins.tolerance_in, 0.35) if pm.margins_estimated else lr.margins.tolerance_in
         diffs: list[str] = []
         checks = [
             ("Top", lr.margins.top_in, pm.margin_top_in),
@@ -175,14 +175,17 @@ def run_deterministic_checks(
             ("Right", lr.margins.right_in, pm.margin_right_in),
         ]
         for side, exp_v, fnd_v in checks:
-            if abs(fnd_v - exp_v) > tol:
+            if pm.margins_estimated and side in ("Top", "Bottom"):
+                if fnd_v < 0.45:
+                    diffs.append(f"{side}: {fnd_v:.2f} in (expected >= 0.45 in)")
+            elif abs(fnd_v - exp_v) > tol:
                 diffs.append(f"{side}: {fnd_v:.2f} in (expected {exp_v:.2f} in)")
         if diffs:
             issues.append(
                 CheckIssue(
                     id=next_id("lay"),
                     category="layout_typography",
-                    severity=lr.margins.severity,
+                    severity="warning" if pm.margins_estimated else lr.margins.severity,
                     code="MARGIN_MISMATCH",
                     title="Page margins do not match the HLP sample",
                     message="One or more page margins fall outside the sample template's tolerance."
@@ -428,7 +431,8 @@ def run_deterministic_checks(
                 )
 
     if lr.check_line_spacing and lr.line_spacing is not None and doc.dominant_line_spacing is not None:
-        if abs(doc.dominant_line_spacing - lr.line_spacing) > lr.line_spacing_tolerance:
+        ls_tol = max(lr.line_spacing_tolerance, 0.35) if doc.file_type == "pdf" else lr.line_spacing_tolerance
+        if abs(doc.dominant_line_spacing - lr.line_spacing) > ls_tol:
             issues.append(
                 CheckIssue(
                     id=next_id("lay"),
@@ -437,7 +441,7 @@ def run_deterministic_checks(
                     code="LINE_SPACING_MISMATCH",
                     title=f"Line spacing ({doc.dominant_line_spacing}) differs from sample ({lr.line_spacing})",
                     message="Body paragraph line spacing differs noticeably from the reference sample.",
-                    expected=f"{lr.line_spacing}× line spacing (±{lr.line_spacing_tolerance})",
+                    expected=f"{lr.line_spacing}× line spacing (±{ls_tol})",
                     found=f"{doc.dominant_line_spacing}×",
                     location="Body Paragraphs",
                     fix_steps=f"Set paragraph line spacing to {lr.line_spacing} under Format -> Line Spacing.",
@@ -571,6 +575,18 @@ def run_deterministic_checks(
             t_low = dh.clean_title.lower()
             if any(al.lower() in t_low or t_low in al.lower() for al in sec_rule.aliases if al):
                 return idx, dh.block_id
+        # 4. Level-2 subsection fallback (e.g. 6.1 PROGRAMME SCHEDULE)
+        sub_hit = next((h for h in doc.headings if h.level == 2 and h.canonical_key == sec_rule.canonical_key), None)
+        if sub_hit is not None:
+            blk_pos = {b.block_id: i for i, b in enumerate(doc.blocks)}
+            s_pos = blk_pos.get(sub_hit.block_id, 0)
+            prec = max(0, sum(1 for h in draft_lvl1 if blk_pos.get(h.block_id, 0) < s_pos) - 1)
+            return prec, sub_hit.block_id
+        # 5. Second "PROGRAMME DETAILS" heading paired with a tentative schedule table
+        if sec_rule.canonical_key == "tentative" and any(t.table_type == "tentative" for t in doc.tables):
+            det_idxs = [i for i, h in enumerate(draft_lvl1) if h.canonical_key == "details"]
+            if len(det_idxs) >= 2:
+                return det_idxs[1], draft_lvl1[det_idxs[1]].block_id
         return None
 
     for sec in sr.required_sections:
@@ -641,7 +657,7 @@ def run_deterministic_checks(
                 )
             )
 
-    # 2.3 Section numbering continuity check
+    # 2.3 Section numbering continuity check (gaps & duplicates)
     if sr.check_section_numbering and draft_lvl1:
         parsed_nums: list[tuple[int, str, str]] = []
         for h in draft_lvl1:
@@ -658,6 +674,8 @@ def run_deterministic_checks(
                 cur_n, cur_t, _ = parsed_nums[i]
                 if cur_n - prev_n > 1:
                     gaps.append(f"jumps from {prev_n} to {cur_n} ({cur_t})")
+                elif cur_n == prev_n:
+                    gaps.append(f"duplicate number {cur_n} ({cur_t})")
             if gaps:
                 issues.append(
                     CheckIssue(
@@ -665,12 +683,12 @@ def run_deterministic_checks(
                         category="structure_signatories",
                         severity="warning",
                         code="SECTION_NUMBERING_GAP",
-                        title="Section numbering has a gap or skipped number",
+                        title="Section numbering has a gap or duplicate number",
                         message="Detected non-consecutive section numbering: " + "; ".join(gaps) + ".",
                         expected="Sequential section numbers (1, 2, 3, ...)",
                         found=", ".join(str(n) for n, _, _ in parsed_nums),
                         location="Section Headings",
-                        fix_steps="Renumber section headings sequentially starting from 1 so no number is skipped.",
+                        fix_steps="Renumber section headings sequentially starting from 1 with no skips or duplicates.",
                         block_id=parsed_nums[0][2],
                     )
                 )
@@ -714,8 +732,24 @@ def run_deterministic_checks(
 
         # Check expected columns
         if req_tbl.expected_columns:
-            all_actual_headers = [h for t in matching_tbls for h in t.headers]
+            col_pool = matching_tbls
+            if req_tbl.table_type == "budget":
+                exp_only = [t for t in matching_tbls if getattr(t, "budget_kind", None) != "income"]
+                if exp_only:
+                    col_pool = exp_only
+            all_actual_headers = [h for t in col_pool for h in t.headers]
             missing_cols = [c for c in req_tbl.expected_columns if not _col_semantic_match(c, all_actual_headers)]
+            if req_tbl.table_type == "tentative" and missing_cols:
+                has_time_sched = _col_semantic_match("time", all_actual_headers) and (
+                    _col_semantic_match("activity", all_actual_headers) or _col_semantic_match("tentative", all_actual_headers)
+                )
+                has_sess_sched = (
+                    _col_semantic_match("session", all_actual_headers)
+                    and _col_semantic_match("date", all_actual_headers)
+                    and (_col_semantic_match("topic", all_actual_headers) or _col_semantic_match("day", all_actual_headers))
+                )
+                if has_time_sched or has_sess_sched:
+                    missing_cols = []
             if missing_cols:
                 issues.append(
                     CheckIssue(
@@ -726,10 +760,10 @@ def run_deterministic_checks(
                         title=f"{req_tbl.label} is missing column(s): {', '.join(missing_cols)}",
                         message=f"The sample's {req_tbl.label} includes columns that are missing here.",
                         expected=", ".join(req_tbl.expected_columns),
-                        found=", ".join(matching_tbls[0].headers),
-                        location=f"Page {matching_tbls[0].page_hint} ({req_tbl.label})",
+                        found=", ".join(col_pool[0].headers),
+                        location=f"Page {col_pool[0].page_hint} ({req_tbl.label})",
                         fix_steps=f"Add column(s) {', '.join(missing_cols)} to the {req_tbl.label}.",
-                        block_id=matching_tbls[0].block_id,
+                        block_id=col_pool[0].block_id,
                     )
                 )
             else:
@@ -808,21 +842,25 @@ def run_deterministic_checks(
     # 2.7 Signatory & Approval Chain (Missing roles, Hierarchy Order, Officer Names/Titles, Date lines)
     if sr.signatory_roles:
         approval_tables = [t for t in doc.tables if t.table_type == "approval"]
-        approval_text = " ".join(" ".join(r) for t in approval_tables for r in t.rows)
-        if not approval_text.strip():
-            in_app = False
-            parts = []
-            for b in doc.blocks:
-                if b.kind == "heading" and canonicalize_heading_title(b.text) == "approval":
+        table_app_text = " ".join(" ".join(r) for t in approval_tables for r in t.rows)
+        app_para_chunks: list[tuple[str, str]] = []
+        in_app = False
+        for b in doc.blocks:
+            if b.kind == "heading":
+                ck = canonicalize_heading_title(b.text)
+                if ck == "approval":
                     in_app = True
-                    continue
-                if in_app:
-                    parts.append(b.text)
-            approval_text = " ".join(parts)
+                elif in_app:
+                    break
+                continue
+            if in_app and b.kind != "table" and (b.text or "").strip():
+                app_para_chunks.append((b.block_id, b.text.strip()))
+        para_app_blob = " ".join(txt for _, txt in app_para_chunks)
+        approval_text = f"{table_app_text} {para_app_blob}".strip()
 
         sig_pat = re.compile(
-            r"(prepared\s*by|checked\s*by|verified\s*by|recommended\s*by|supported\s*by|endorsed\s*by|approved\s*by|"
-            r"disediakan\s*oleh|disemak\s*oleh|disahkan\s*oleh|disokong\s*oleh|diluluskan\s*oleh)\s*:?",
+            r"(prepared\s*by|checked\s*by|verified\s*by|acknowledge[d]?\s*by|recommended\s*by|supported\s*by|endorsed\s*by|approved\s*by|"
+            r"disediakan\s*oleh|disemak\s*oleh|disahkan\s*oleh|disokong\s*oleh|diluluskan\s*oleh)\s*[:,]?",
             re.IGNORECASE,
         )
 
@@ -830,13 +868,73 @@ def run_deterministic_checks(
             low = lbl.lower()
             if "prepared" in low or "disediakan" in low:
                 return "Prepared by", 1
-            if "checked" in low or "verified" in low or "disemak" in low or "disahkan" in low:
+            if "checked" in low or "verified" in low or "acknowledge" in low or "disemak" in low or "disahkan" in low:
                 return "Checked / Verified by", 2
             if "recommended" in low or "supported" in low or "endorsed" in low or "disokong" in low:
                 return "Recommended by", 3
             if "approved" in low or "diluluskan" in low:
                 return "Approved by", 4
             return lbl.strip(), 5
+
+        name_noise = {"prof", "dr", "madam", "puan", "pn", "encik", "en", "mr", "ms", "mrs", "ir", "ts", "ustaz", "ustazah", "dato", "datin", "binti", "bt", "bin", "b", "hj", "hjh"}
+
+        def _clean_name_toks(s: str) -> list[str]:
+            s_c = re.sub(r"[\u200b\u200c\u200d\ufeff’'`.,()\-]", " ", s or "").lower()
+            return [w for w in (re.sub(r"[^a-z0-9]", "", t) for t in s_c.split()) if len(w) >= 2 and w not in name_noise]
+
+        def _ed1(a: str, b: str) -> bool:
+            if a == b:
+                return True
+            if abs(len(a) - len(b)) > 1:
+                return False
+            diffs = i = j = 0
+            while i < len(a) and j < len(b):
+                if a[i] == b[j]:
+                    i += 1
+                    j += 1
+                else:
+                    diffs += 1
+                    if diffs > 1:
+                        return False
+                    if len(a) > len(b):
+                        i += 1
+                    elif len(b) > len(a):
+                        j += 1
+                    else:
+                        i += 1
+                        j += 1
+            return diffs + (len(a) - i) + (len(b) - j) <= 1
+
+        def _person_matches(exp_name: str, blob: str) -> bool:
+            etoks = _clean_name_toks(exp_name)
+            btoks = _clean_name_toks(blob)
+            if not etoks:
+                return True
+            ec, bc = "".join(etoks), "".join(btoks)
+            if ec in bc or bc in ec:
+                return True
+            hits = sum(1 for et in etoks if any(bt == et or (len(et) >= 5 and len(bt) >= 5 and _ed1(et, bt)) for bt in btoks))
+            return (hits / len(etoks)) >= 0.7
+
+        stop_title_words = {"iium", "gombak", "campus", "centre", "the", "and", "for"}
+
+        def _title_matches(exp_title: str, blob: str) -> bool:
+            el = exp_title.lower()
+            bl = blob.lower()
+            if re.search(r"(senior assistant director|administrative officer|ccc|credited co-curricular)", el) and not re.search(r"director,?\s*credited", el):
+                if re.search(r"(senior assistant director|assistant director|administrative officer|sen\.\s*administrative|credited co-curricular|\bccc\b)", bl):
+                    return True
+            if "director" in el and "assistant" not in el:
+                if re.search(r"\bdirector\b", bl) and "assistant director" not in bl:
+                    return True
+            if re.search(r"\bhead\b", el) and re.search(r"\bhead\b", bl) and re.search(r"(huffaz|\bhlp\b)", bl):
+                return True
+            if re.search(r"(programme manager|program manager)", el) and re.search(r"(programme manager|program manager|secretary|project manager)", bl):
+                return True
+            if re.search(r"(ameerah|president|exco)", el) and re.search(r"(ameerah|ameer|president|exco|huffaz leadership)", bl):
+                return True
+            twords = [w for w in re.sub(r"[^a-z0-9\s]", " ", el).split() if len(w) >= 4 and w not in stop_title_words]
+            return True if not twords else any(w in bl for w in twords)
 
         parsed_cells: list[dict] = []
         for t in approval_tables:
@@ -858,8 +956,33 @@ def run_deterministic_checks(
                         }
                     )
 
+        existing_norms = [re.sub(r"[^a-z0-9]", "", pc["raw_cell"].lower()) for pc in parsed_cells]
+        sig_matches = list(sig_pat.finditer(para_app_blob))
+        for idx, m in enumerate(sig_matches):
+            seg_start = m.start()
+            seg_end = sig_matches[idx + 1].start() if idx + 1 < len(sig_matches) else len(para_app_blob)
+            seg_text = para_app_blob[seg_start:seg_end].strip()
+            after_lbl_norm = re.sub(r"[^a-z0-9]", "", para_app_blob[m.end():seg_end].lower())
+            seg_norm = re.sub(r"[^a-z0-9]", "", seg_text.lower())
+            already_present = False
+            if after_lbl_norm and any((after_lbl_norm[:24] in ex) or (seg_norm and seg_norm in ex) for ex in existing_norms):
+                already_present = True
+            elif not after_lbl_norm and seg_norm and any(seg_norm in ex for ex in existing_norms):
+                already_present = True
+            if not already_present and seg_text:
+                rl, rnk = _sig_rank(m.group(1))
+                parsed_cells.append(
+                    {
+                        "role_label": rl,
+                        "rank": rnk,
+                        "has_date": bool(re.search(r"\b(date|tarikh)\b", seg_text, re.IGNORECASE)),
+                        "raw_cell": seg_text,
+                        "block_id": app_para_chunks[0][0] if app_para_chunks else (approval_tables[0].block_id if approval_tables else None),
+                    }
+                )
+
         app_low = approval_text.lower()
-        app_block_id = approval_tables[0].block_id if approval_tables else None
+        app_block_id = approval_tables[0].block_id if approval_tables else (app_para_chunks[0][0] if app_para_chunks else None)
 
         if sr.check_signatory_order and len(parsed_cells) >= 2:
             max_rank = 0
@@ -887,13 +1010,13 @@ def run_deterministic_checks(
                 )
 
         missing_roles: list[str] = []
-        stop_title_words = {"iium", "gombak", "campus", "centre", "the", "and", "for"}
         for role in sr.signatory_roles:
             if not role.required:
                 continue
             candidates = [role.role_label] + role.aliases
             matching_cells = [
-                pc for pc in parsed_cells if any(c.lower() in pc["raw_cell"].lower() for c in candidates if c)
+                pc for pc in parsed_cells
+                if pc["role_label"] == role.role_label or any(c.lower() in pc["raw_cell"].lower() for c in candidates if c)
             ]
             if not matching_cells and not any(c.lower() in app_low for c in candidates if c):
                 missing_roles.append(role.role_label)
@@ -913,9 +1036,15 @@ def run_deterministic_checks(
                     )
                 )
             else:
-                match_blob = " ".join(c["raw_cell"].lower() for c in matching_cells) if matching_cells else app_low
-                cell_bid = matching_cells[0]["block_id"] if matching_cells else app_block_id
-                if role.expected_person_hint and role.expected_person_hint.lower() not in match_blob:
+                best_cell = matching_cells[0] if matching_cells else None
+                if role.expected_person_hint and len(matching_cells) > 1:
+                    hit = next((pc for pc in matching_cells if _person_matches(role.expected_person_hint, pc["raw_cell"])), None)
+                    if hit:
+                        best_cell = hit
+                match_blob = best_cell["raw_cell"] if best_cell else (" ".join(c["raw_cell"] for c in matching_cells) if matching_cells else app_low)
+                all_role_blob = " ".join(c["raw_cell"] for c in matching_cells) if matching_cells else app_low
+                cell_bid = best_cell["block_id"] if best_cell else app_block_id
+                if role.expected_person_hint and not _person_matches(role.expected_person_hint, all_role_blob):
                     issues.append(
                         CheckIssue(
                             id=next_id("sig"),
@@ -932,11 +1061,7 @@ def run_deterministic_checks(
                         )
                     )
                 if sr.check_signatory_titles and role.expected_title_hint and "[position]" not in role.expected_title_hint.lower():
-                    twords = [
-                        w for w in re.sub(r"[^a-z0-9\s]", " ", role.expected_title_hint.lower()).split()
-                        if len(w) >= 4 and w not in stop_title_words
-                    ]
-                    if twords and not any(w in match_blob for w in twords):
+                    if not _title_matches(role.expected_title_hint, match_blob):
                         issues.append(
                             CheckIssue(
                                 id=next_id("sig"),

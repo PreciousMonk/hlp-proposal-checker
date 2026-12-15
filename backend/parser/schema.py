@@ -102,13 +102,14 @@ _TRAILING_NOTE_RE = re.compile(
 
 
 def strip_heading_prefix_and_notes(raw_text: str) -> tuple[Optional[str], str]:
-    text = re.sub(r"\s+", " ", raw_text).strip()
+    clean_raw = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", raw_text)
+    text = re.sub(r"\s+", " ", clean_raw).strip()
     num_prefix: Optional[str] = None
     m = _LEADING_NUM_RE.match(text)
     if m:
         num_val = m.group(1)
         # Avoid treating standalone years like "2026 Event" as a section number unless followed by '.'
-        if "." in raw_text[: len(num_val) + 2] or float(num_val) <= 25:
+        if "." in text[: len(num_val) + 2] or float(num_val) <= 25:
             num_prefix = num_val
             text = m.group(2).strip()
     cleaned = _TRAILING_NOTE_RE.sub("", text).strip(" :-–—")
@@ -155,7 +156,7 @@ def normalize_font_name(font: Optional[str]) -> Optional[str]:
     if "+" in f and len(f.split("+", 1)[0]) == 6:
         f = f.split("+", 1)[1]
     low = f.lower().replace("-", "").replace(" ", "")
-    if "timesnewroman" in low or low in ("times", "timesroman", "timespsmt", "nimbusroman", "liberationserif"):
+    if "timesnewroman" in low or low in ("times", "timesroman", "timesbold", "timesitalic", "timesbolditalic", "timespsmt", "nimbusroman", "liberationserif"):
         return "Times New Roman"
     if "arial" in low or "helvetica" in low:
         return "Arial"
@@ -184,13 +185,13 @@ def classify_budget_kind(
     local = (prev_para_ctx or "").lower()
     joined_rows = " ".join(" ".join(r) for r in rows).lower()
     if re.search(
-        r"\b(income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation)\b",
+        r"\b(income|estimated\s+income|total\s+income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation)\b",
         local,
     ):
         return "income"
-    if re.search(r"\b(expenses?:|expenditure|perbelanjaan|anggaran\s+perbelanjaan|cost)\b", local):
+    if re.search(r"\b(expenses?:|estimated\s+expenses|total\s+expenses|expenditure|perbelanjaan|anggaran\s+perbelanjaan|cost)\b", local):
         return "expenditure"
-    if re.search(r"\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan)\b", joined_rows):
+    if re.search(r"\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan|hlp\s+fund|trust\s+fund|total\s+income)\b", joined_rows):
         return "income"
     h = (heading_ctx or "").lower()
     if "income" in h and "expenditure" not in h:

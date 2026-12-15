@@ -32,6 +32,8 @@ def seed_initial_data() -> None:
     if db.list_templates():
         return
 
+    from backend.models import SignatoryRoleRule
+
     seeds = [
         {
             "id": "hlp-standard",
@@ -44,6 +46,18 @@ def seed_initial_data() -> None:
             ),
             "source_file": "HLP_Proposal_Template.docx",
             "is_default": True,
+        },
+        {
+            "id": "hlp-ccc-standard",
+            "name": "HLP → CCC Standard Proposal (6-Signatory MADANI)",
+            "category": "HLP → CCC",
+            "description": (
+                "Official HLP-to-CCC submission format: A4, 1.0 in margins, Times New Roman 12 pt, "
+                "10 sections (Programme Schedule, Budget Implication, MADANI S.C.R.I.P.T), "
+                "and the 6-signatory HLP + CCC chain."
+            ),
+            "source_file": "HLP_CCC_Standard_Proposal_Template.docx",
+            "is_default": False,
         },
         {
             "id": "ccc-ccap-madani",
@@ -67,7 +81,33 @@ def seed_initial_data() -> None:
         shutil.copy2(src, dest)
         parsed = parse_proposal_file(str(dest), filename=item["source_file"])
         rules = extract_rules_from_document(parsed)
-        if item["id"] == "ccc-ccap-madani":
+        if item["id"] == "hlp-standard":
+            rules.layout_rules.cover_logos_min = 1
+        elif item["id"] == "hlp-ccc-standard":
+            rules.layout_rules.cover_page_required = True
+            rules.layout_rules.cover_fields_required = []
+            rules.layout_rules.cover_logos_min = 1
+            rules.layout_rules.page_numbers_required = False
+            rules.structure_rules.require_madani_script = True
+            for tb in rules.structure_rules.required_tables:
+                if tb.table_type == "budget":
+                    tb.expected_columns = ["No.", "Particulars", "Quantity", "Total (RM)"]
+            rules.structure_rules.signatory_roles = [
+                SignatoryRoleRule(role_label="Prepared by", aliases=["Prepared by", "Prepared By", "Disediakan oleh"], expected_person_hint=None, expected_title_hint="Programme Manager", required=True, severity="must_fix"),
+                SignatoryRoleRule(role_label="Checked / Verified by", aliases=["Checked by", "Checked By", "Verified by", "Verified By"], expected_person_hint=None, expected_title_hint="Ameerah / President, Huffaz Leadership Programme", required=True, severity="must_fix"),
+                SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By"], expected_person_hint="PROF. DR. NURUL FADZLIN BINTI HASBULLAH", expected_title_hint="Head of Huffaz Leadership Programme", required=True, severity="must_fix"),
+                SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By"], expected_person_hint="FAIZAL KAMAL BIN MOHAMED", expected_title_hint="Senior Assistant Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
+                SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By"], expected_person_hint="NORHASLINA BINTI MOHD SHARIF", expected_title_hint="Senior Assistant Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
+                SignatoryRoleRule(role_label="Approved by", aliases=["Approved by", "Approved By", "Diluluskan oleh"], expected_person_hint="MADAM SHAHRIZAD BINTI SA-IDUL HAJ", expected_title_hint="Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
+            ]
+        elif item["id"] == "ccc-ccap-madani":
+            rules.layout_rules.margins.top_in = 1.0
+            rules.layout_rules.margins.bottom_in = 1.0
+            rules.layout_rules.margins.left_in = 1.0
+            rules.layout_rules.margins.right_in = 1.0
+            rules.layout_rules.margins.tolerance_in = 0.35
+            rules.layout_rules.margins.severity = "warning"
+            rules.layout_rules.cover_logos_min = 1
             for sig in rules.structure_rules.signatory_roles:
                 if "SHAHRUL" in (sig.expected_person_hint or "").upper() or sig.expected_title_hint == "Dean":
                     sig.required = False

@@ -20,7 +20,9 @@ export function loadPdfJs() {
     : './vendor/pdf.worker.min.js';
   const existing = window.pdfjsLib || window['pdfjs-dist/build/pdf'];
   if (existing) {
-    existing.GlobalWorkerOptions.workerSrc = workerUrl;
+    if (!window.pdfjsWorker?.WorkerMessageHandler) {
+      existing.GlobalWorkerOptions.workerSrc = workerUrl;
+    }
     return Promise.resolve(existing);
   }
   if (_pdfjsPromise) return _pdfjsPromise;
@@ -34,7 +36,9 @@ export function loadPdfJs() {
         reject(new Error('Failed to load bundled PDF engine (pdfjsLib missing).'));
         return;
       }
-      lib.GlobalWorkerOptions.workerSrc = workerUrl;
+      if (!window.pdfjsWorker?.WorkerMessageHandler) {
+        lib.GlobalWorkerOptions.workerSrc = workerUrl;
+      }
       resolve(lib);
     };
     s.onerror = () => reject(new Error('Could not load ./vendor/pdf.min.js for PDF parsing.'));
@@ -44,6 +48,8 @@ export function loadPdfJs() {
 }
 
 const COVER_LABEL_RE = /^(proposal\s*on|title|program(?:me)?\s*name|date|time|venue|organiser|organizer|prepared\s*by)\s*[:\-–]?\s*(.*)$/i;
+const SIG_LINE_RE = /(?:prepared|checked|verified|recommended|supported|endorsed|acknowledge[d]?|approved|disediakan|disemak|disahkan|disokong|diluluskan)\s*by\s*[:,]?/i;
+const PDF_DATE_RE = /\b(\d{1,2}\s+(?:jan|january|januari|feb|february|februari|mar|march|mac|apr|april|may|mei|jun|june|jul|july|julai|aug|august|ogos|sep|sept|september|oct|october|oktober|nov|november|dec|december|disember)\.?\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{4})\b/i;
 
 function splitLineCells(items, tightCols = false) {
   if (!items.length) return [];
@@ -59,12 +65,109 @@ function splitLineCells(items, tightCols = false) {
       cells.push(cur.replace(/\s+/g, ' ').trim());
       cur = it.str;
     } else {
-      cur += (gap > 1.5 && !cur.endsWith(' ') && !it.str.startsWith(' ') ? ' ' : '') + it.str;
+      cur += (gap > Math.max(1.8, it.size * 0.16) && !cur.endsWith(' ') && !it.str.startsWith(' ') ? ' ' : '') + it.str;
     }
     prevEnd = Math.max(prevEnd, it.x + it.w);
   }
   if (cur.trim()) cells.push(cur.replace(/\s+/g, ' ').trim());
   return cells;
+}
+
+function joinLineText(items) {
+  if (!items.length) return '';
+  const sorted = [...items].sort((a, b) => a.x - b.x);
+  let out = sorted[0].str;
+  let prevEnd = sorted[0].x + sorted[0].w;
+  for (let i = 1; i < sorted.length; i++) {
+    const it = sorted[i];
+    const gap = it.x - prevEnd;
+    if (gap > Math.max(1.8, it.size * 0.16) && !out.endsWith(' ') && !it.str.startsWith(' ')) {
+      out += ' ';
+    }
+    out += it.str;
+    prevEnd = Math.max(prevEnd, it.x + it.w);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function buildApprovalTableFromLines(entries) {
+  if (!entries.length) return null;
+  const rows = [];
+  const fontsAcc = {};
+  const sizesAcc = {};
+  let fontChars = 0;
+
+  const byPage = new Map();
+  for (const e of entries) {
+    for (const [k, v] of Object.entries(e.fontCounts || {})) { fontsAcc[k] = (fontsAcc[k] || 0) + v; fontChars += v; }
+    for (const [k, v] of Object.entries(e.sizeCounts || {})) sizesAcc[k] = (sizesAcc[k] || 0) + v;
+    if (!byPage.has(e.pno)) byPage.set(e.pno, []);
+    byPage.get(e.pno).push(e);
+  }
+
+  for (const [, pEntries] of byPage.entries()) {
+    const mid = (pEntries[0]?.pageWidth || 595) * 0.46;
+    let hasLeftSig = false, hasRightSig = false, hasDualCols = false;
+    for (const e of pEntries) {
+      const lItems = e.items.filter((i) => i.x < mid);
+      const rItems = e.items.filter((i) => i.x >= mid);
+      if (lItems.length && rItems.length) {
+        const lMaxEnd = Math.max(...lItems.map((i) => i.x + i.w));
+        const rMinX = Math.min(...rItems.map((i) => i.x));
+        if (rMinX - lMaxEnd >= 22) hasDualCols = true;
+      }
+      if (lItems.length && SIG_LINE_RE.test(joinLineText(lItems))) hasLeftSig = true;
+      if (rItems.length && SIG_LINE_RE.test(joinLineText(rItems))) hasRightSig = true;
+    }
+
+    if (hasDualCols || (hasLeftSig && hasRightSig)) {
+      const leftBoxes = [], rightBoxes = [];
+      let curL = [], curR = [];
+      const pushCol = (boxes, cur, lineTxt) => {
+        if (!lineTxt) return;
+        if (SIG_LINE_RE.test(lineTxt) && cur.length) {
+          boxes.push(cur.join(' / '));
+          cur.length = 0;
+        }
+        cur.push(lineTxt);
+      };
+      for (const e of pEntries) {
+        const lTxt = joinLineText(e.items.filter((i) => i.x < mid));
+        const rTxt = joinLineText(e.items.filter((i) => i.x >= mid));
+        pushCol(leftBoxes, curL, lTxt);
+        pushCol(rightBoxes, curR, rTxt);
+      }
+      if (curL.length) leftBoxes.push(curL.join(' / '));
+      if (curR.length) rightBoxes.push(curR.join(' / '));
+      const n = Math.max(leftBoxes.length, rightBoxes.length);
+      for (let i = 0; i < n; i++) {
+        const l = leftBoxes[i] || '';
+        const r = rightBoxes[i] || '';
+        if (l || r) rows.push([l, r].filter((_, idx) => idx === 0 || n > 0));
+      }
+    } else {
+      const boxes = [];
+      let cur = [];
+      for (const e of pEntries) {
+        if (SIG_LINE_RE.test(e.text) && cur.length) {
+          boxes.push(cur.join(' / '));
+          cur = [];
+        }
+        cur.push(e.text);
+      }
+      if (cur.length) boxes.push(cur.join(' / '));
+      for (const b of boxes) rows.push([b]);
+    }
+  }
+
+  if (!rows.length) return null;
+  return {
+    rows,
+    firstPno: entries[0].pno,
+    fontCounts: fontsAcc,
+    sizeCounts: sizesAcc,
+    fontChars,
+  };
 }
 
 export async function parsePdfBytes(arrayBuffer, filename) {
@@ -88,6 +191,7 @@ export async function parsePdfBytes(arrayBuffer, filename) {
   let blockCtr = 0;
   let passedCover = false;
   let pendingCoverLabel = null;
+  let sawProposalOnBare = false;
   let lastHeadingCtx = null;
   let lastParaCtx = '';
   let firstPageImgs = 0;
@@ -95,10 +199,54 @@ export async function parsePdfBytes(arrayBuffer, filename) {
   let hasPageNumbers = false;
   let hasHeaderText = false;
   let hasFooterText = false;
+  let inApprovalZone = false;
+  let approvalEntries = [];
 
   const fontDist = {};
   const sizeDist = {};
   const spacingDist = {};
+
+  const topObj = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
+  const flushApprovalZone = () => {
+    const built = buildApprovalTableFromLines(approvalEntries);
+    approvalEntries = [];
+    inApprovalZone = false;
+    if (!built) return;
+    const domFont = topObj(built.fontCounts);
+    const domSzStr = topObj(built.sizeCounts);
+    const domSz = domSzStr ? parseFloat(domSzStr) : null;
+    const bid = `b-${blockCtr++}`;
+    tables.push({
+      block_id: bid,
+      table_type: 'approval',
+      budget_kind: null,
+      heading_context: 'APPROVAL',
+      prev_paragraph_context: '',
+      headers: built.rows[0] || [],
+      rows: built.rows,
+      has_images: false,
+      page_hint: built.firstPno,
+      font_distribution: built.fontCounts,
+      size_distribution: built.sizeCounts,
+      dominant_font: domFont,
+      dominant_size_pt: domSz,
+      total_font_chars: built.fontChars,
+    });
+    blocks.push({
+      block_id: bid,
+      kind: 'table',
+      page_hint: built.firstPno,
+      text: '',
+      table_type: 'approval',
+      budget_kind: null,
+      rows: built.rows,
+      dominant_font: domFont,
+      dominant_size_pt: domSz,
+      image_count: 0,
+      section_index: 0,
+    });
+  };
 
   for (let pno = 1; pno <= pdf.numPages; pno++) {
     const page = await pdf.getPage(pno);
@@ -125,7 +273,7 @@ export async function parsePdfBytes(arrayBuffer, filename) {
     // Bucket spans into horizontal lines
     const rawItems = [];
     for (const it of tc.items) {
-      const s = (it.str || '').replace(/\u0000/g, '');
+      const s = (it.str || '').replace(/[\u0000\u200b\u200c\u200d\ufeff]/g, '');
       if (!s.trim()) continue;
       const x = it.transform[4];
       const y = it.transform[5];
@@ -224,7 +372,6 @@ export async function parsePdfBytes(arrayBuffer, filename) {
       const headers = tableRowsAcc[0] || [];
       const ttype = classifyTable(headers, tableRowsAcc, lastHeadingCtx, lastParaCtx);
       const budgetKind = ttype === 'budget' ? classifyBudgetKind(lastHeadingCtx, lastParaCtx, tableRowsAcc) : null;
-      const topObj = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
       const domTblFont = topObj(tableFontsAcc);
       const domTblSzStr = topObj(tableSizesAcc);
       const domTblSz = domTblSzStr ? parseFloat(domTblSzStr) : null;
@@ -266,18 +413,12 @@ export async function parsePdfBytes(arrayBuffer, filename) {
 
     const inTableSection = () => {
       const ctx = `${lastHeadingCtx || ''} ${lastParaCtx || ''}`.toLowerCase();
-      return ['detail', 'tentative', 'schedule', 'committee', 'expenditure', 'budget', 'approval', 'endorsement', 'fees', 'expenses'].some((k) => ctx.includes(k));
+      return ['detail', 'tentative', 'schedule', 'committee', 'expenditure', 'budget', 'approval', 'endorsement', 'fees', 'expenses', 'income', 'impact'].some((k) => ctx.includes(k));
     };
 
     for (const ln of lines) {
       const cells = splitLineCells(ln.items, inTableSection() || tableRowsAcc.length > 0);
-      const fullText = ln.items
-        .slice()
-        .sort((a, b) => a.x - b.x)
-        .map((i) => i.str)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      const fullText = joinLineText(ln.items);
       if (!fullText) continue;
 
       const fCounts = {}, sCounts = {};
@@ -294,8 +435,24 @@ export async function parsePdfBytes(arrayBuffer, filename) {
       const lineSize = parseFloat(Object.entries(sCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '12') || 12;
       const lineBold = tChars > 0 ? bChars >= tChars * 0.6 : false;
 
-      const [isHead, hLevel] = isHeadingParagraph(fullText, '', '', lineBold, false, '0', passedCover);
-      const isTableLike = !isHead && (cells.length >= 2 && (inTableSection() || cells.length >= 3 || /prepared\s*by|checked\s*by|verified\s*by|approved\s*by|recommended\s*by/i.test(fullText)));
+      let [isHead, hLevel] = isHeadingParagraph(fullText, '', '', lineBold, false, '0', passedCover);
+      if ((inTableSection() || tableRowsAcc.length > 0) && cells.length >= 2 && !/^\s*\d+(?:\.\d+)?[\.\)]/.test(fullText) && !/^(?:appendix|conclusion|approval)/i.test(fullText)) {
+        isHead = false;
+      }
+
+      // If exiting approval zone on a non-approval heading (e.g., APPENDIX / SPEAKER'S BACKGROUND)
+      if (inApprovalZone && isHead && canonicalizeHeadingTitle(fullText) !== 'approval') {
+        flushApprovalZone();
+      }
+      if (!inApprovalZone && !isHead && SIG_LINE_RE.test(fullText) && canonicalizeHeadingTitle(lastHeadingCtx || '') === 'approval') {
+        inApprovalZone = true;
+      }
+      if (inApprovalZone && !(isHead && canonicalizeHeadingTitle(fullText) === 'approval')) {
+        approvalEntries.push({ pno, y: ln.y, pageWidth: vp.width, items: ln.items, text: fullText, fontCounts: fCounts, sizeCounts: sCounts });
+        continue;
+      }
+
+      const isTableLike = !isHead && (cells.length >= 2 && (inTableSection() || cells.length >= 3 || SIG_LINE_RE.test(fullText)));
 
       if (isTableLike) {
         tableRowsAcc.push(cells);
@@ -306,11 +463,25 @@ export async function parsePdfBytes(arrayBuffer, filename) {
       }
 
       if (tableRowsAcc.length) {
-        if (inTableSection() && tableRowsAcc.length >= 1 && cells.length === 1 && !/total|jumlah|note:/i.test(fullText) && fullText.length < 48) {
-          // Append wrapped continuation cell or treat total row cleanly
-        }
         if (/total|jumlah/i.test(fullText) && tableRowsAcc.length >= 1) {
           tableRowsAcc.push(cells);
+          for (const [k, v] of Object.entries(fCounts)) { tableFontsAcc[k] = (tableFontsAcc[k] || 0) + v; tableFontChars += v; }
+          for (const [k, v] of Object.entries(sCounts)) tableSizesAcc[k] = (tableSizesAcc[k] || 0) + v;
+          continue;
+        }
+        if (!isHead && inTableSection() && cells.length === 1 && !SIG_LINE_RE.test(fullText) && !/total|jumlah|note:/i.test(fullText) && fullText.length < 95 && !/^\d+\.\d*\s+[A-Z]/.test(fullText)) {
+          const lastRow = tableRowsAcc[tableRowsAcc.length - 1];
+          let targetIdx = (lastRow.length >= 3 && lastRow[1] && !/^(?:RM|\d+(\.\d+)?$)/i.test(lastRow[1].trim())) ? 1 : -1;
+          if (targetIdx < 0) {
+            let bestLen = -1;
+            lastRow.forEach((c, ci) => {
+              if (c && !/^(?:RM\s*\d|\d+(\.\d+)?$)/i.test(c.trim()) && c.length > bestLen) { bestLen = c.length; targetIdx = ci; }
+            });
+          }
+          if (targetIdx < 0) targetIdx = lastRow.length - 1;
+          lastRow[targetIdx] = `${lastRow[targetIdx]} ${fullText}`.replace(/\s+/g, ' ').trim();
+          for (const [k, v] of Object.entries(fCounts)) { tableFontsAcc[k] = (tableFontsAcc[k] || 0) + v; tableFontChars += v; }
+          for (const [k, v] of Object.entries(sCounts)) tableSizesAcc[k] = (tableSizesAcc[k] || 0) + v;
           continue;
         }
         flushTable();
@@ -320,12 +491,14 @@ export async function parsePdfBytes(arrayBuffer, filename) {
       if (isHead && hLevel === 1) {
         passedCover = true;
         pendingCoverLabel = null;
+        sawProposalOnBare = false;
         kind = 'heading';
       } else if (isHead && hLevel === 2) {
         kind = 'heading';
-      } else if (!passedCover) {
+      } else if (!passedCover && pno === 1) {
         const mCov = COVER_LABEL_RE.exec(fullText);
         const titleCase = (s) => s.trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+        const isBoilerplate = /(international islamic university|huffaz leadership|credited co-curricular|tawhidic|ummatic)/i.test(fullText);
         if (mCov && (fullText.includes(':') || !(titleCase(mCov[1]) in coverFields))) {
           kind = 'cover_field';
           const lbl = titleCase(mCov[1]);
@@ -333,14 +506,27 @@ export async function parsePdfBytes(arrayBuffer, filename) {
           if (val) {
             coverFields[lbl] = val;
             pendingCoverLabel = null;
+            sawProposalOnBare = false;
           } else {
             if (!(lbl in coverFields)) coverFields[lbl] = '';
             pendingCoverLabel = lbl;
+            sawProposalOnBare = /^proposal\s*on$/i.test(fullText.trim());
           }
         } else if (pendingCoverLabel) {
           kind = 'cover_field';
           coverFields[pendingCoverLabel] = fullText;
           pendingCoverLabel = null;
+          sawProposalOnBare = false;
+        } else if (sawProposalOnBare && fullText.length >= 6 && fullText.length <= 150) {
+          kind = 'cover_field';
+          coverFields['Proposal On'] = fullText;
+          sawProposalOnBare = false;
+        } else if (PDF_DATE_RE.test(fullText) && !('Date' in coverFields) && fullText.length < 70) {
+          kind = 'cover_field';
+          coverFields['Date'] = fullText;
+        } else if (!BLANK_LINE_RE.test(fullText) && !isBoilerplate && !('Proposal On' in coverFields) && fullText.length >= 8 && fullText.length <= 140) {
+          kind = 'cover_field';
+          coverFields['Proposal On'] = fullText;
         } else if (fullText.toLowerCase().includes('proposal') && fullText.length < 120) {
           kind = 'cover_field';
         }
@@ -349,8 +535,8 @@ export async function parsePdfBytes(arrayBuffer, filename) {
       let ls = null;
       if (kind === 'paragraph' && prevSingleLine && prevSingleLine.y > ln.y) {
         const dy = prevSingleLine.y - ln.y;
-        const rawLs = dy / Math.max(8, lineSize);
-        if (rawLs >= 0.9 && rawLs <= 2.4) {
+        const rawLs = dy / (Math.max(8, lineSize) * 1.15);
+        if (rawLs >= 0.85 && rawLs <= 2.4) {
           ls = Math.round(rawLs * 20) / 20;
           spacingDist[String(ls)] = (spacingDist[String(ls)] || 0) + 1;
         }
@@ -367,11 +553,12 @@ export async function parsePdfBytes(arrayBuffer, filename) {
         const [expNum, cleanTitle] = stripHeadingPrefixAndNotes(fullText);
         const alphas = [...cleanTitle].filter((c) => /[A-Za-z]/.test(c));
         const isUpper = alphas.length ? alphas.filter((c) => c === c.toUpperCase()).length / alphas.length >= 0.75 : false;
+        const ckey = canonicalizeHeadingTitle(cleanTitle);
         headings.push({
           block_id: bid,
           raw_text: fullText,
           clean_title: cleanTitle,
-          canonical_key: canonicalizeHeadingTitle(cleanTitle),
+          canonical_key: ckey,
           number_prefix: expNum,
           level: 1,
           page_hint: pno,
@@ -382,6 +569,7 @@ export async function parsePdfBytes(arrayBuffer, filename) {
         });
         lastHeadingCtx = cleanTitle;
         lastParaCtx = '';
+        if (ckey === 'approval') inApprovalZone = true;
       } else if (kind === 'heading' && hLevel === 2) {
         const [, cleanTitle] = stripHeadingPrefixAndNotes(fullText);
         headings.push({
@@ -423,23 +611,37 @@ export async function parsePdfBytes(arrayBuffer, filename) {
     }
     if (tableRowsAcc.length) flushTable();
   }
+  if (inApprovalZone || approvalEntries.length) flushApprovalZone();
 
-  const topKeyObj = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  const domFont = topKeyObj(fontDist);
-  const domSizeStr = topKeyObj(sizeDist);
-  const domSpStr = topKeyObj(spacingDist);
-  const primary = pages[0] || {
-    width_mm: 210,
-    height_mm: 297,
-    orientation: 'portrait',
-    margin_top_in: 1,
-    margin_bottom_in: 1,
-    margin_left_in: 1,
-    margin_right_in: 1,
-    section_count: 1,
-    margins_consistent: true,
-    margins_estimated: true,
-  };
+  const domFont = topObj(fontDist);
+  const domSizeStr = topObj(sizeDist);
+  const domSpStr = topObj(spacingDist);
+  const marginPool = pages.length > 1 ? pages.slice(1) : pages;
+  const primary = pages[0]
+    ? {
+        width_mm: pages[0].width_mm,
+        height_mm: pages[0].height_mm,
+        orientation: pages[0].orientation,
+        margin_top_in: Math.min(...marginPool.map((p) => p.margin_top_in)),
+        margin_bottom_in: Math.min(...marginPool.map((p) => p.margin_bottom_in)),
+        margin_left_in: Math.min(...marginPool.map((p) => p.margin_left_in)),
+        margin_right_in: Math.min(...marginPool.map((p) => p.margin_right_in)),
+        section_count: pdf.numPages,
+        margins_consistent: true,
+        margins_estimated: true,
+      }
+    : {
+        width_mm: 210,
+        height_mm: 297,
+        orientation: 'portrait',
+        margin_top_in: 1,
+        margin_bottom_in: 1,
+        margin_left_in: 1,
+        margin_right_in: 1,
+        section_count: 1,
+        margins_consistent: true,
+        margins_estimated: true,
+      };
 
   return {
     file_type: 'pdf',

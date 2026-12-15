@@ -119,7 +119,7 @@ const SECTION_KEYWORDS = [
 ];
 
 export function stripHeadingPrefixAndNotes(rawText) {
-  let text = rawText.replace(/\s+/g, ' ').trim();
+  let text = rawText.replace(/[\u200b\u200c\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim();
   let numPrefix = null;
   const m = LEADING_NUM_RE.exec(text);
   if (m) {
@@ -201,7 +201,7 @@ export function classifyTable(headers, rows, headingCtx, prevParaCtx = '') {
   const hJoin = headers.join(' ').toLowerCase();
   const allJoin = rows.slice(0, 8).map((r) => r.join(' ')).join(' ').toLowerCase();
   const ctx = `${headingCtx || ''} ${prevParaCtx || ''}`.toLowerCase();
-  if (['prepared by', 'checked by', 'verified by', 'approved by', 'recommended by', 'disediakan oleh', 'disemak oleh', 'disahkan oleh', 'diluluskan oleh'].some((k) => allJoin.includes(k))) {
+  if (['prepared by', 'checked by', 'verified by', 'acknowledge by', 'acknowledged by', 'endorsed by', 'approved by', 'recommended by', 'disediakan oleh', 'disemak oleh', 'disahkan oleh', 'diluluskan oleh'].some((k) => allJoin.includes(k))) {
     return 'approval';
   }
   if (['particular', 'unit price', 'amount', 'expenditure', 'total (rm)', 'budget', 'butiran', 'perbelanjaan', 'anggaran'].some((k) => hJoin.includes(k)) ||
@@ -209,9 +209,15 @@ export function classifyTable(headers, rows, headingCtx, prevParaCtx = '') {
     if (['particular', 'amount', 'total', 'price', 'item', 'kuantiti', 'jumlah', 'no.'].some((k) => hJoin.includes(k))) return 'budget';
   }
   if (['matric', 'position', 'role', 'committee', 'jawatan', 'no. matrik'].some((k) => hJoin.includes(k))) return 'committee';
-  if (['tentative', 'tentatives', 'activity', 'session', 'topic', 'perkara', 'aktiviti'].some((k) => hJoin.includes(k)) &&
+  if (['tentative', 'tentatives', 'activity', 'programme', 'program', 'session', 'topic', 'perkara', 'aktiviti'].some((k) => hJoin.includes(k)) &&
       ['time', 'date', 'masa', 'tarikh', 'session'].some((k) => hJoin.includes(k))) {
     return 'tentative';
+  }
+  const detailsKeys = ['name of programme', 'name of program', 'programme title', 'program title', 'venue', 'date', 'time', 'day', 'organiser', 'organizer', 'target participant'];
+  if (rows.length >= 3 && rows[0].length === 2 &&
+      !['time', 'masa', 'session'].some((k) => hJoin.includes(k)) &&
+      rows.filter((r) => detailsKeys.some((k) => (r[0] || '').toLowerCase().includes(k))).length >= 2) {
+    return 'details';
   }
   if (['tentative', 'schedule', 'aturcara', 'jadual'].some((k) => ctx.includes(k)) && rows.length && rows[0].length >= 2) return 'tentative';
   if (['committee', 'jawatankuasa'].some((k) => ctx.includes(k))) return 'committee';
@@ -225,13 +231,13 @@ export function classifyTable(headers, rows, headingCtx, prevParaCtx = '') {
 export function classifyBudgetKind(headingCtx, prevParaCtx, rows) {
   const local = `${prevParaCtx || ''}`.toLowerCase();
   const joinedRows = rows.map((r) => r.join(' ')).join(' ').toLowerCase();
-  if (/\b(income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation)\b/i.test(local)) {
+  if (/\b(income|estimated\s+income|total\s+income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation)\b/i.test(local)) {
     return 'income';
   }
-  if (/\b(expenses?:|expenditure|perbelanjaan|anggaran\s+perbelanjaan|cost)\b/i.test(local)) {
+  if (/\b(expenses?:|estimated\s+expenses|total\s+expenses|expenditure|perbelanjaan|anggaran\s+perbelanjaan|cost)\b/i.test(local)) {
     return 'expenditure';
   }
-  if (/\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan)\b/i.test(joinedRows)) {
+  if (/\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan|hlp\s+fund|trust\s+fund|total\s+income)\b/i.test(joinedRows)) {
     return 'income';
   }
   const h = (headingCtx || '').toLowerCase();
@@ -240,21 +246,26 @@ export function classifyBudgetKind(headingCtx, prevParaCtx, rows) {
 }
 
 export function isHeadingParagraph(text, styleName, styleId, isBold, hasNumPr, numIlvl, passedCover) {
-  if (!text || BLANK_LINE_RE.test(text) || text.startsWith('*')) return [false, 1];
-  const low = text.toLowerCase();
+  const clean = (text || '').replace(/[\u200b\u200c\u200d\ufeff]/g, '').trim();
+  if (!clean || BLANK_LINE_RE.test(clean) || clean.startsWith('*')) return [false, 1];
+  if (/^\d{1,2}[.:]\d{2}\s*(?:a\.?m\.?|p\.?m\.?)/i.test(clean)) return [false, 1];
+  if (/\b\d{7}\b/.test(clean) || /\b01\d[- ]?\d{7,8}\b/.test(clean)) return [false, 1];
+  const low = clean.toLowerCase();
+  if (/^(?:appendix\b|speaker['’]?s\s+background|background\s+of\s+speaker)/i.test(clean)) return [true, 2];
   const stLow = (styleName || '').toLowerCase();
   const sidLow = (styleId || '').toLowerCase();
   if (stLow.includes('heading 4') || sidLow === 'heading4') return [true, 2];
-  if (!passedCover && (low.includes('proposal on') || low.includes('advancing ')) && !LEADING_NUM_RE.test(text)) return [false, 1];
-  if (low.startsWith('proposal on') && text.length < 80 && !LEADING_NUM_RE.test(text)) return [false, 1];
+  if (!passedCover && (low.includes('proposal on') || low.includes('advancing ')) && !LEADING_NUM_RE.test(clean)) return [false, 1];
+  if (low.startsWith('proposal on') && clean.length < 80 && !LEADING_NUM_RE.test(clean)) return [false, 1];
   if (['heading 1', 'heading 2', 'heading 3', 'heading1', 'heading2', 'heading3'].some((h) => stLow.includes(h) || sidLow.includes(h))) {
-    if (text.length <= 130) {
+    if (clean.length <= 130) {
       if (!passedCover && !(hasNumPr || SECTION_KEYWORDS.some((k) => low.includes(k)))) return [false, 1];
       return [true, 1];
     }
   }
-  const [numPrefix, coreClean] = stripHeadingPrefixAndNotes(text);
-  if (numPrefix !== null && text.length <= 160) {
+  const [numPrefix, coreClean] = stripHeadingPrefixAndNotes(clean);
+  if (numPrefix !== null && clean.length <= 160) {
+    if (/\.[1-9]/.test(numPrefix)) return [true, 2];
     if (BLANK_LINE_RE.test(coreClean)) return [false, 1];
     const alphas = [...coreClean].filter((c) => /[A-Za-z]/.test(c));
     const upRatio = alphas.length ? alphas.filter((c) => c === c.toUpperCase()).length / alphas.length : 0;
@@ -266,7 +277,7 @@ export function isHeadingParagraph(text, styleName, styleId, isBold, hasNumPr, n
     const upRatio = alphas.filter((c) => c === c.toUpperCase()).length / alphas.length;
     if (upRatio >= 0.85 && SECTION_KEYWORDS.some((k) => coreClean.toLowerCase().includes(k))) return [true, 1];
   }
-  if (hasNumPr && numIlvl === '0' && text.length <= 100 && SECTION_KEYWORDS.some((k) => low.includes(k))) return [true, 1];
+  if (hasNumPr && numIlvl === '0' && clean.length <= 100 && SECTION_KEYWORDS.some((k) => low.includes(k))) return [true, 1];
   return [false, 1];
 }
 
@@ -469,7 +480,7 @@ export async function parseDocxBytes(arrayBuffer, filename) {
 
       for (const r of findDesc(el, 'r')) {
         if (findChild(r, 'instrText') && !findChild(r, 't')) continue;
-        const rText = findChildren(r, 't').map((t) => t.textContent || '').join('');
+        const rText = [...r.children].map((c) => (c.localName === 't' ? (c.textContent || '') : (['br', 'cr', 'tab'].includes(c.localName) ? ' ' : ''))).join('');
         const rProps = extractRprProps(findChild(r, 'rPr'), themeFonts);
         const effFont = rProps.font || pRprOv.font || stRpr.font;
         const effSize = rProps.size_pt || pRprOv.size_pt || stRpr.size_pt;
@@ -485,7 +496,7 @@ export async function parseDocxBytes(arrayBuffer, filename) {
         if (rText) texts.push(rText);
       }
 
-      const fullText = texts.join('').replace(/\s+/g, ' ').trim();
+      const fullText = texts.join('').replace(/[\u200b\u200c\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim();
       const imgs = findDesc(el, 'blip').length + findDesc(el, 'imagedata').length;
       totalImgs += imgs;
       if (pageHint === 1 && !passedCover) firstPageImgs += imgs;
@@ -624,7 +635,7 @@ export async function parseDocxBytes(arrayBuffer, filename) {
             const pTexts = [];
             for (const r of findDesc(p, 'r')) {
               if (findChild(r, 'instrText') && !findChild(r, 't')) continue;
-              const rt = findChildren(r, 't').map((t) => t.textContent || '').join('');
+              const rt = [...r.children].map((c) => (c.localName === 't' ? (c.textContent || '') : (['br', 'cr', 'tab'].includes(c.localName) ? ' ' : ''))).join('');
               const rp = extractRprProps(findChild(r, 'rPr'), themeFonts);
               const ef = rp.font || cellPOv.font || cellStRpr.font;
               const es = rp.size_pt || cellPOv.size_pt || cellStRpr.size_pt;

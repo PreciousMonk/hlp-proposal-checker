@@ -5,7 +5,7 @@ from datetime import date
 from typing import Optional
 
 from backend.models import CheckIssue, PassedCheck, SanityRules
-from backend.parser.schema import ParsedDocument, ParsedTable
+from backend.parser.schema import ParsedDocument, ParsedTable, canonicalize_heading_title
 
 _BLANK_FILL_RE = re.compile(r"(?:_{4,}|…{3,}|\.{7,})")
 _PLACEHOLDER_TOKEN_RE = re.compile(
@@ -202,14 +202,25 @@ def run_sanity_checks(
     if rules.detect_placeholders:
         placeholder_hits = 0
         blank_groups: dict[str, list[tuple[str, str]]] = {}
+        in_app_sec = False
 
         for blk in doc.blocks:
             text = blk.text or ""
             if not text:
                 continue
+            if blk.kind == "heading":
+                ck = canonicalize_heading_title(text)
+                in_app_sec = ck == "approval"
+                continue
             loc = "Cover Page" if blk.kind == "cover_field" else f"Page {blk.page_hint}"
 
             if _BLANK_FILL_RE.search(text):
+                if in_app_sec or re.search(
+                    r"(?:prepared|checked|verified|recommended|acknowledge[d]?|endorsed|approved)\s*by",
+                    text,
+                    re.IGNORECASE,
+                ):
+                    continue
                 placeholder_hits += 1
                 blank_groups.setdefault(loc, []).append((blk.block_id, text))
                 continue
@@ -235,6 +246,8 @@ def run_sanity_checks(
                 continue
 
             if blk.kind == "paragraph" and _EMPTY_LABEL_RE.match(text):
+                if in_app_sec and re.match(r"^(?:date|tarikh)\s*:\s*$", text.strip(), re.IGNORECASE):
+                    continue
                 placeholder_hits += 1
                 issues.append(
                     CheckIssue(
@@ -354,7 +367,7 @@ def run_sanity_checks(
                 return v
         return None
 
-    det_title = _get_det("name of programme", "name of program", "title", "nama program")
+    det_title = _get_det("name of programme", "name of program", "programme title", "program title", "title", "nama program")
     det_date_str = _get_det("date", "tarikh")
     det_time_str = _get_det("time", "masa")
     det_venue_str = _get_det("venue", "tempat", "platform")
@@ -365,6 +378,21 @@ def run_sanity_checks(
     if rules.check_cover_details_consistency:
         cross_errs = 0
         cov_title = cov_lower.get("proposal on") or cov_lower.get("title") or cov_lower.get("programme name")
+        if not cov_title:
+            first_h_idx = next((idx for idx, b in enumerate(doc.blocks) if b.kind == "heading"), min(10, len(doc.blocks)))
+            for b in doc.blocks[:first_h_idx]:
+                t = (b.text or "").strip()
+                if (
+                    8 <= len(t) <= 140
+                    and not t.startswith("[")
+                    and not re.match(
+                        r"^(name of|date|time|venue|organi|international islamic|huffaz leadership|credited co-curricular|tawhidic|ummatic)",
+                        t,
+                        re.IGNORECASE,
+                    )
+                ):
+                    cov_title = t
+                    break
         if cov_title and det_title and not _is_placeholder_val(cov_title) and not _is_placeholder_val(det_title):
             cov_toks = set(_sig_tokens(cover_corpus))
             det_toks = _sig_tokens(det_title)
@@ -589,6 +617,23 @@ def run_sanity_checks(
 
                 desc_text = row[desc_col].strip() if (desc_col is not None and desc_col < len(row)) else " ".join(row)
                 amt_text = row[total_col].strip() if total_col < len(row) else (row[-1].strip() if row else "")
+                if amt_text and re.search(r"\bR\s*\d[\d,]*(?:\.\d{2})?\b", amt_text, re.IGNORECASE):
+                    fixed_amt = re.sub(r"\bR\s*(\d)", r"RM \1", amt_text, flags=re.IGNORECASE)
+                    issues.append(
+                        CheckIssue(
+                            id=next_id("san"),
+                            category="sanity_checks",
+                            severity="warning",
+                            code="MALFORMED_CURRENCY_TYPO",
+                            title=f"Currency typo '{amt_text}' (missing 'M' in RM)",
+                            message=f"Budget row '{desc_text[:60]}' contains '{amt_text}' instead of 'RM ...'.",
+                            expected=fixed_amt,
+                            found=amt_text,
+                            location=tbl_loc,
+                            fix_steps=f"Update '{amt_text}' to '{fixed_amt}'.",
+                            block_id=tbl.block_id,
+                        )
+                    )
                 row_amt = _parse_money(amt_text)
 
                 if not desc_text and row_amt is None:
@@ -1008,7 +1053,9 @@ def run_sanity_checks(
             for row in tbl.rows[1:]:
                 if m_col < len(row):
                     val = row[m_col].strip()
-                    if val and not _MATRIC_RE.match(val):
+                    if not val or re.match(r"^(?:number|matric|no\.?)$", val, re.IGNORECASE):
+                        continue
+                    if not _MATRIC_RE.match(val):
                         bad_matrics.append(val)
             if bad_matrics:
                 issues.append(
