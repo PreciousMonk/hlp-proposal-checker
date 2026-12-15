@@ -140,6 +140,10 @@ def canonicalize_heading_title(title: str) -> str:
         return "committee"
     if any(k in low for k in ("expenditure", "budget", "financial", "belanjawan", "perbelanjaan", "kewangan", "income")):
         return "budget"
+    if any(k in low for k in ("approval", "endorsement", "kelulusan", "pengesahan", "perakuan")) and any(
+        k in low for k in ("conclusion", "penutup", "kesimpulan", "closing")
+    ):
+        return "approval_conclusion"
     if any(k in low for k in ("conclusion", "penutup", "kesimpulan", "closing")):
         return "conclusion"
     if any(k in low for k in ("approval", "endorsement", "kelulusan", "pengesahan", "perakuan")):
@@ -185,16 +189,16 @@ def classify_budget_kind(
     local = (prev_para_ctx or "").lower()
     joined_rows = " ".join(" ".join(r) for r in rows).lower()
     if re.search(
-        r"\b(income|estimated\s+income|total\s+income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation)\b",
+        r"\b(income|estimated\s+income|total\s+income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation|return\s+on\s+investment|roi)\b",
         local,
     ):
         return "income"
     if re.search(r"\b(expenses?:|estimated\s+expenses|total\s+expenses|expenditure|perbelanjaan|anggaran\s+perbelanjaan|cost)\b", local):
         return "expenditure"
-    if re.search(r"\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan|hlp\s+fund|trust\s+fund|total\s+income)\b", joined_rows):
+    if re.search(r"\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan|hlp\s+fund|trust\s+fund|total\s+income|return\s+on\s+investment)\b", joined_rows):
         return "income"
     h = (heading_ctx or "").lower()
-    if "income" in h and "expenditure" not in h:
+    if ("income" in h or "return on investment" in h) and "expenditure" not in h:
         return "income"
     return "expenditure"
 

@@ -40,6 +40,7 @@ _SECTION_ALIASES: dict[str, list[str]] = {
     "budget": ["expenditure", "budget implication", "budget", "financial", "belanjawan", "perbelanjaan", "anggaran perbelanjaan"],
     "conclusion": ["conclusion", "penutup", "kesimpulan"],
     "approval": ["approval", "endorsement", "pengesahan", "kelulusan"],
+    "approval_conclusion": ["approval and conclusion", "conclusion and approval", "approval", "endorsement", "conclusion", "penutup", "pengesahan", "kelulusan"],
 }
 
 _TABLE_LABELS: dict[str, str] = {

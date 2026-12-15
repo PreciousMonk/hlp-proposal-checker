@@ -121,8 +121,9 @@ function buildApprovalTableFromLines(entries) {
     }
 
     if (hasDualCols || (hasLeftSig && hasRightSig)) {
-      const leftBoxes = [], rightBoxes = [];
-      let curL = [], curR = [];
+      const leftBoxes = [], rightBoxes = [], centeredBoxes = [];
+      let curL = [], curR = [], curC = [];
+      let inCentered = false;
       const pushCol = (boxes, cur, lineTxt) => {
         if (!lineTxt) return;
         if (SIG_LINE_RE.test(lineTxt) && cur.length) {
@@ -132,19 +133,50 @@ function buildApprovalTableFromLines(entries) {
         cur.push(lineTxt);
       };
       for (const e of pEntries) {
-        const lTxt = joinLineText(e.items.filter((i) => i.x < mid));
-        const rTxt = joinLineText(e.items.filter((i) => i.x >= mid));
+        const sorted = [...e.items].sort((a, b) => a.x - b.x);
+        let maxGap = -1, maxGapMid = mid;
+        for (let idx = 0; idx < sorted.length - 1; idx++) {
+          const g = sorted[idx + 1].x - (sorted[idx].x + sorted[idx].w);
+          const gx = (sorted[idx].x + sorted[idx].w + sorted[idx + 1].x) / 2;
+          if (g > maxGap && gx >= (e.pageWidth || 595) * 0.25 && gx <= (e.pageWidth || 595) * 0.78) {
+            maxGap = g;
+            maxGapMid = gx;
+          }
+        }
+        const hasSplitGap = maxGap >= 16;
+        const cutX = hasSplitGap ? maxGapMid : mid;
+        const lItems = sorted.filter((i) => i.x < cutX);
+        const rItems = sorted.filter((i) => i.x >= cutX);
+        const straddlesMid = !hasSplitGap && lItems.length > 0 && rItems.length > 0;
+        if (straddlesMid && (inCentered || SIG_LINE_RE.test(e.text))) {
+          inCentered = true;
+          pushCol(centeredBoxes, curC, e.text);
+          continue;
+        }
+        if (inCentered) {
+          if (hasSplitGap) {
+            if (curC.length) { centeredBoxes.push(curC.join(' / ')); curC = []; }
+            inCentered = false;
+          } else {
+            pushCol(centeredBoxes, curC, e.text);
+            continue;
+          }
+        }
+        const lTxt = joinLineText(lItems);
+        const rTxt = joinLineText(rItems);
         pushCol(leftBoxes, curL, lTxt);
         pushCol(rightBoxes, curR, rTxt);
       }
       if (curL.length) leftBoxes.push(curL.join(' / '));
       if (curR.length) rightBoxes.push(curR.join(' / '));
+      if (curC.length) centeredBoxes.push(curC.join(' / '));
       const n = Math.max(leftBoxes.length, rightBoxes.length);
       for (let i = 0; i < n; i++) {
         const l = leftBoxes[i] || '';
         const r = rightBoxes[i] || '';
-        if (l || r) rows.push([l, r].filter((_, idx) => idx === 0 || n > 0));
+        if (l || r) rows.push([l, r]);
       }
+      for (const c of centeredBoxes) rows.push([c]);
     } else {
       const boxes = [];
       let cur = [];
@@ -200,6 +232,7 @@ export async function parsePdfBytes(arrayBuffer, filename) {
   let hasHeaderText = false;
   let hasFooterText = false;
   let inApprovalZone = false;
+  let sawApprovalHeading = false;
   let approvalEntries = [];
 
   const fontDist = {};
@@ -346,7 +379,9 @@ export async function parsePdfBytes(arrayBuffer, filename) {
     let tableFontChars = 0;
 
     const flushTable = () => {
-      if (tableRowsAcc.length < 2) {
+      const hdrsCheck = tableRowsAcc[0] || [];
+      const preType = tableRowsAcc.length ? classifyTable(hdrsCheck, tableRowsAcc, lastHeadingCtx, lastParaCtx) : 'other';
+      if (tableRowsAcc.length === 0 || (tableRowsAcc.length < 2 && preType === 'other')) {
         for (const r of tableRowsAcc) {
           const t = r.join(' ').trim();
           if (t) {
@@ -370,7 +405,7 @@ export async function parsePdfBytes(arrayBuffer, filename) {
         return;
       }
       const headers = tableRowsAcc[0] || [];
-      const ttype = classifyTable(headers, tableRowsAcc, lastHeadingCtx, lastParaCtx);
+      const ttype = preType !== 'other' ? preType : classifyTable(headers, tableRowsAcc, lastHeadingCtx, lastParaCtx);
       const budgetKind = ttype === 'budget' ? classifyBudgetKind(lastHeadingCtx, lastParaCtx, tableRowsAcc) : null;
       const domTblFont = topObj(tableFontsAcc);
       const domTblSzStr = topObj(tableSizesAcc);
@@ -413,7 +448,7 @@ export async function parsePdfBytes(arrayBuffer, filename) {
 
     const inTableSection = () => {
       const ctx = `${lastHeadingCtx || ''} ${lastParaCtx || ''}`.toLowerCase();
-      return ['detail', 'tentative', 'schedule', 'committee', 'expenditure', 'budget', 'approval', 'endorsement', 'fees', 'expenses', 'income', 'impact'].some((k) => ctx.includes(k));
+      return ['detail', 'tentative', 'schedule', 'committee', 'expenditure', 'budget', 'approval', 'endorsement', 'fees', 'expenses', 'income', 'return on investment', 'impact'].some((k) => ctx.includes(k));
     };
 
     for (const ln of lines) {
@@ -440,14 +475,22 @@ export async function parsePdfBytes(arrayBuffer, filename) {
         isHead = false;
       }
 
+      const headCk = isHead ? canonicalizeHeadingTitle(fullText) : '';
       // If exiting approval zone on a non-approval heading (e.g., APPENDIX / SPEAKER'S BACKGROUND)
-      if (inApprovalZone && isHead && canonicalizeHeadingTitle(fullText) !== 'approval') {
-        flushApprovalZone();
+      if (inApprovalZone && isHead && !['approval', 'approval_conclusion'].includes(headCk)) {
+        if (approvalEntries.length > 0 || !['conclusion', 'budget'].includes(headCk)) {
+          flushApprovalZone();
+          sawApprovalHeading = false;
+        }
       }
-      if (!inApprovalZone && !isHead && SIG_LINE_RE.test(fullText) && canonicalizeHeadingTitle(lastHeadingCtx || '') === 'approval') {
+      if (!inApprovalZone && !isHead && SIG_LINE_RE.test(fullText) &&
+          (sawApprovalHeading ||
+           ['approval', 'approval_conclusion'].includes(canonicalizeHeadingTitle(lastHeadingCtx || '')) ||
+           ['approval', 'approval_conclusion'].includes(canonicalizeHeadingTitle(lastParaCtx || '')) ||
+           /budget\s+(?:below|above)/i.test(lastParaCtx || ''))) {
         inApprovalZone = true;
       }
-      if (inApprovalZone && !(isHead && canonicalizeHeadingTitle(fullText) === 'approval')) {
+      if (inApprovalZone && !(isHead && (['approval', 'approval_conclusion'].includes(headCk) || (!approvalEntries.length && ['conclusion', 'budget'].includes(headCk))))) {
         approvalEntries.push({ pno, y: ln.y, pageWidth: vp.width, items: ln.items, text: fullText, fontCounts: fCounts, sizeCounts: sCounts });
         continue;
       }
@@ -463,7 +506,7 @@ export async function parsePdfBytes(arrayBuffer, filename) {
       }
 
       if (tableRowsAcc.length) {
-        if (/total|jumlah/i.test(fullText) && tableRowsAcc.length >= 1) {
+        if ((/total|jumlah/i.test(fullText) || (inTableSection() && /^\d+\.?$/.test(fullText))) && tableRowsAcc.length >= 1) {
           tableRowsAcc.push(cells);
           for (const [k, v] of Object.entries(fCounts)) { tableFontsAcc[k] = (tableFontsAcc[k] || 0) + v; tableFontChars += v; }
           for (const [k, v] of Object.entries(sCounts)) tableSizesAcc[k] = (tableSizesAcc[k] || 0) + v;
@@ -471,7 +514,12 @@ export async function parsePdfBytes(arrayBuffer, filename) {
         }
         if (!isHead && inTableSection() && cells.length === 1 && !SIG_LINE_RE.test(fullText) && !/total|jumlah|note:/i.test(fullText) && fullText.length < 95 && !/^\d+\.\d*\s+[A-Z]/.test(fullText)) {
           const lastRow = tableRowsAcc[tableRowsAcc.length - 1];
-          let targetIdx = (lastRow.length >= 3 && lastRow[1] && !/^(?:RM|\d+(\.\d+)?$)/i.test(lastRow[1].trim())) ? 1 : -1;
+          let targetIdx = /^\(rm\)$/i.test(fullText)
+            ? lastRow.findIndex((c) => /amount|total/i.test(c))
+            : -1;
+          if (targetIdx < 0) {
+            targetIdx = (lastRow.length >= 3 && lastRow[1] && !/^(?:RM|\d+(\.\d+)?$)/i.test(lastRow[1].trim())) ? 1 : -1;
+          }
           if (targetIdx < 0) {
             let bestLen = -1;
             lastRow.forEach((c, ci) => {
@@ -569,7 +617,8 @@ export async function parsePdfBytes(arrayBuffer, filename) {
         });
         lastHeadingCtx = cleanTitle;
         lastParaCtx = '';
-        if (ckey === 'approval') inApprovalZone = true;
+        if (['approval', 'approval_conclusion'].includes(ckey)) sawApprovalHeading = true;
+        else if (!['conclusion', 'budget'].includes(ckey)) sawApprovalHeading = false;
       } else if (kind === 'heading' && hLevel === 2) {
         const [, cleanTitle] = stripHeadingPrefixAndNotes(fullText);
         headings.push({

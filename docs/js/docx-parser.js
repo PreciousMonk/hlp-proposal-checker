@@ -147,6 +147,8 @@ export function canonicalizeHeadingTitle(title) {
   if (['tentative', 'tentatif', 'schedule', 'itinerary', 'aturcara', 'atur cara', 'jadual'].some((k) => low.includes(k))) return 'tentative';
   if (['committee', 'jawatankuasa', 'organization chart', 'organisational chart', 'ajk'].some((k) => low.includes(k))) return 'committee';
   if (['expenditure', 'budget', 'financial', 'belanjawan', 'perbelanjaan', 'kewangan', 'income'].some((k) => low.includes(k))) return 'budget';
+  if (['approval', 'endorsement', 'kelulusan', 'pengesahan', 'perakuan'].some((k) => low.includes(k)) &&
+      ['conclusion', 'penutup', 'kesimpulan', 'closing'].some((k) => low.includes(k))) return 'approval_conclusion';
   if (['conclusion', 'penutup', 'kesimpulan', 'closing'].some((k) => low.includes(k))) return 'conclusion';
   if (['approval', 'endorsement', 'kelulusan', 'pengesahan', 'perakuan'].some((k) => low.includes(k))) return 'approval';
   return low.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48) || 'section';
@@ -205,7 +207,7 @@ export function classifyTable(headers, rows, headingCtx, prevParaCtx = '') {
     return 'approval';
   }
   if (['particular', 'unit price', 'amount', 'expenditure', 'total (rm)', 'budget', 'butiran', 'perbelanjaan', 'anggaran'].some((k) => hJoin.includes(k)) ||
-      ['expenditure', 'budget', 'financial', 'belanjawan', 'perbelanjaan', 'fees', 'income', 'expenses'].some((k) => ctx.includes(k))) {
+      ['expenditure', 'budget', 'financial', 'belanjawan', 'perbelanjaan', 'fees', 'income', 'expenses', 'return on investment'].some((k) => ctx.includes(k))) {
     if (['particular', 'amount', 'total', 'price', 'item', 'kuantiti', 'jumlah', 'no.'].some((k) => hJoin.includes(k))) return 'budget';
   }
   if (['matric', 'position', 'role', 'committee', 'jawatan', 'no. matrik'].some((k) => hJoin.includes(k))) return 'committee';
@@ -231,17 +233,17 @@ export function classifyTable(headers, rows, headingCtx, prevParaCtx = '') {
 export function classifyBudgetKind(headingCtx, prevParaCtx, rows) {
   const local = `${prevParaCtx || ''}`.toLowerCase();
   const joinedRows = rows.map((r) => r.join(' ')).join(' ').toLowerCase();
-  if (/\b(income|estimated\s+income|total\s+income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation)\b/i.test(local)) {
+  if (/\b(income|estimated\s+income|total\s+income|revenue|fees?:|registration\s*fee|yuran|pendapatan|sponsorship|grant\s+received|ccc\s+allocation|return\s+on\s+investment|roi)\b/i.test(local)) {
     return 'income';
   }
   if (/\b(expenses?:|estimated\s+expenses|total\s+expenses|expenditure|perbelanjaan|anggaran\s+perbelanjaan|cost)\b/i.test(local)) {
     return 'expenditure';
   }
-  if (/\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan|hlp\s+fund|trust\s+fund|total\s+income)\b/i.test(joinedRows)) {
+  if (/\b(registration\s*fee|yuran|ticket|sponsorship\s+from|pendapatan|hlp\s+fund|trust\s+fund|total\s+income|return\s+on\s+investment)\b/i.test(joinedRows)) {
     return 'income';
   }
   const h = (headingCtx || '').toLowerCase();
-  if (h.includes('income') && !h.includes('expenditure')) return 'income';
+  if ((h.includes('income') || h.includes('return on investment')) && !h.includes('expenditure')) return 'income';
   return 'expenditure';
 }
 

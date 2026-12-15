@@ -227,8 +227,7 @@ def test_seed_templates_loaded(client):
     tpls = res.json()
     assert len(tpls) == 3
     ids = {t["id"] for t in tpls}
-    assert "hlp-standard" in ids
-    assert "ccc-ccap-madani" in ids
+    assert ids == {"hlp-standard", "ccc-below-20k", "ccc-above-20k"}
     default_tpl = next(t for t in tpls if t["is_default"])
     assert default_tpl["id"] == "hlp-standard"
     assert default_tpl["sample_summary"]["page_size"] == "A4"
@@ -283,7 +282,7 @@ def test_check_ccc_proposal_catches_real_budget_errors(client):
     with open(CCC_SAMPLE, "rb") as f:
         res = client.post(
             "/api/check",
-            data={"template_id": "ccc-ccap-madani", "run_ai": "false", "reference_date": "2026-06-12"},
+            data={"template_id": "ccc-below-20k", "run_ai": "false", "reference_date": "2026-06-12"},
             files={"file": ("CCC_Proposal_Maqasid_Quran_Tafsir.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
         )
     assert res.status_code == 200
@@ -366,7 +365,7 @@ def test_download_sample_and_admin_auth_flow(client, tmp_path):
 
     # Admin routes blocked without login
     assert client.get("/api/admin/settings").status_code == 401
-    assert client.delete("/api/admin/templates/ccc-ccap-madani").status_code == 401
+    assert client.delete("/api/admin/templates/ccc-below-20k").status_code == 401
 
     # Login
     login = client.post("/api/admin/login", json={"username": "admin", "password": "hlp-admin-2026"})
@@ -454,75 +453,82 @@ def test_refreshment_cap_and_table_font_and_signatory_order_and_cover_mismatch(c
     assert "TABLE_FONT_MISMATCH" in codes
 
 
-def test_hlp_ccc_standard_seed_and_fuzzy_signatories_and_approval_exemptions(client, tmp_path):
+def _make_ccc_test_docx(
+    path: Path,
+    *,
+    paper_letter: bool = True,
+    font_name: str = "Tahoma",
+    font_pt: float = 11.0,
+    total_exp: float = 1500.0,
+    include_escalation_sigs: bool = False,
+) -> None:
     from datetime import date, timedelta
     from PIL import Image
-
-    tpl_res = client.get("/api/templates/hlp-ccc-standard")
-    assert tpl_res.status_code == 200
-    tpl = tpl_res.json()
-    assert len(tpl["rules"]["structure_rules"]["signatory_roles"]) == 6
 
     target_dt = date.today() + timedelta(days=45)
     target_date_str = target_dt.strftime("%d %B %Y")
     target_weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][target_dt.weekday()]
 
-    p = tmp_path / "hlp_ccc_valid.docx"
     d = docx.Document()
     sec = d.sections[0]
-    sec.page_width = docx.shared.Mm(210)
-    sec.page_height = docx.shared.Mm(297)
+    if paper_letter:
+        sec.page_width = docx.shared.Mm(215.9)
+        sec.page_height = docx.shared.Mm(279.4)
+    else:
+        sec.page_width = docx.shared.Mm(210.0)
+        sec.page_height = docx.shared.Mm(297.0)
     sec.top_margin = Inches(1.0)
     sec.bottom_margin = Inches(1.0)
     sec.left_margin = Inches(1.0)
     sec.right_margin = Inches(1.0)
+
     style = d.styles["Normal"]
-    style.font.name = "Times New Roman"
-    style.font.size = Pt(12)
+    style.font.name = font_name
+    style.font.size = Pt(font_pt)
 
-    img_path = tmp_path / "logo1.png"
-    Image.new("RGB", (120, 40), (7, 105, 102)).save(img_path)
-    p_logo = d.add_paragraph()
-    p_logo.add_run().add_picture(str(img_path), width=Inches(1.6))
+    img_path = path.parent / "ccc_banner.png"
+    Image.new("RGB", (180, 35), (7, 105, 102)).save(img_path)
+    d.add_paragraph().add_run().add_picture(str(img_path), width=Inches(1.8))
+    d.add_paragraph("PROPOSAL ON").runs[0].font.name = font_name
+    p_title = d.add_paragraph("CCC Leadership Symposium 2026")
+    p_title.runs[0].font.name = font_name
+    p_title.runs[0].font.size = Pt(14)
 
-    for lbl, val in [
-        ("Proposal On:", "HLP Quranic Resilience Workshop"),
-        ("Date:", target_date_str),
-        ("Time:", "8:30 AM - 4:30 PM"),
-        ("Venue:", "Main Auditorium, IIUM Gombak"),
-        ("Organiser:", "Huffaz Leadership Program (HLP)"),
+    for title, body in [
+        ("1. INTRODUCTION", "Proposal to seek Credited Co-Curricular Centre approval."),
+        ("2. BACKGROUND OF THE PROGRAMME", "Aligned with IIUM co-curricular leadership outcomes."),
+        ("3. OBJECTIVE OF THE PROGRAMME", "1. Foster leadership.\n2. Cultivate teamwork."),
+        ("4. PROGRAMME IMPACT", "MADANI S.C.R.I.P.T: Sustainability, Care & Compassion, Respect, Innovation, Prosperity, Trust."),
     ]:
-        cp = d.add_paragraph(f"{lbl} {val}")
-        cp.runs[0].font.name = "Times New Roman"
-        cp.runs[0].font.size = Pt(14)
-
-    d.add_page_break()
-
-    sections = [
-        ("1. INTRODUCTION", "This programme introduces students to Quranic leadership resilience at IIUM."),
-        ("2. BACKGROUND", "Built upon previous HLP cohorts in collaboration with Credited Co-Curricular Centre."),
-        ("3. OBJECTIVES OF THE PROGRAMME", "1. Foster Quranic leadership.\n2. Cultivate resilience."),
-        ("4. PROGRAMME IMPACT", "Aligned with MADANI S.C.R.I.P.T: Sustainability, Care & Compassion, Respect, Innovation, Prosperity, Trust."),
-        (
-            "5. DETAILS OF THE PROGRAMME",
-            f"Name of Programme: HLP Quranic Resilience Workshop\nDay: {target_weekday}\nDate: {target_date_str}\nTime: 8:30 AM - 4:30 PM\nVenue: Main Auditorium, IIUM Gombak\nSpeaker: Dr. Ahmad Kamil\nParticipants: 80 IIUM Students",
-        ),
-    ]
-    for title, body in sections:
         hp = d.add_paragraph()
         hr = hp.add_run(title)
         hr.bold = True
-        for line in body.split("\n"):
-            d.add_paragraph(line)
+        hr.font.name = font_name
+        hr.font.size = Pt(font_pt)
+        bp = d.add_paragraph(body)
+        bp.runs[0].font.name = font_name
+        bp.runs[0].font.size = Pt(font_pt)
+
+    d.add_paragraph().add_run("5. DETAILS OF THE PROGRAMME").bold = True
+    t_det = d.add_table(rows=5, cols=2)
+    for idx, (k, v) in enumerate([
+        ("Name of Programme", "CCC Leadership Symposium 2026"),
+        ("Date / Day", f"{target_date_str} ({target_weekday})"),
+        ("Venue", "Main Auditorium, IIUM Gombak"),
+        ("Organiser", "Huffaz Leadership Program (HLP)"),
+        ("Participants", "100 IIUM Students"),
+    ]):
+        t_det.rows[idx].cells[0].text = k
+        t_det.rows[idx].cells[1].text = v
 
     d.add_paragraph().add_run("6. PROGRAMME SCHEDULE").bold = True
     t_tent = d.add_table(rows=2, cols=2)
     t_tent.rows[0].cells[0].text = "TIME"
     t_tent.rows[0].cells[1].text = "PROGRAMME"
-    t_tent.rows[1].cells[0].text = "8:30 AM - 10:30 AM"
+    t_tent.rows[1].cells[0].text = "8:30 AM - 12:30 PM"
     t_tent.rows[1].cells[1].text = "Opening & Keynote"
 
-    d.add_paragraph().add_run("7. COMMITTEE MEMBERS").bold = True
+    d.add_paragraph().add_run("7. LIST OF COMMITTEES").bold = True
     t_comm = d.add_table(rows=2, cols=4)
     for idx, htxt in enumerate(["No.", "Name", "Matric No.", "Position"]):
         t_comm.rows[0].cells[idx].text = htxt
@@ -532,46 +538,142 @@ def test_hlp_ccc_standard_seed_and_fuzzy_signatories_and_approval_exemptions(cli
     t_comm.rows[1].cells[3].text = "Programme Manager"
 
     d.add_paragraph().add_run("8. BUDGET IMPLICATION").bold = True
-    t_bud = d.add_table(rows=3, cols=4)
-    for idx, htxt in enumerate(["No.", "Particulars", "Quantity", "Total (RM)"]):
-        t_bud.rows[0].cells[idx].text = htxt
-    t_bud.rows[1].cells[0].text = "1."
-    t_bud.rows[1].cells[1].text = "Speaker Honorarium"
-    t_bud.rows[1].cells[2].text = "1"
-    t_bud.rows[1].cells[3].text = "RM 250.00"
-    t_bud.rows[2].cells[1].text = "Total"
-    t_bud.rows[2].cells[3].text = "RM 250.00"
+    d.add_paragraph("8.1 Expenses:")
+    t_exp = d.add_table(rows=3, cols=4)
+    for idx, htxt in enumerate(["NO.", "PARTICULAR", "QUANTITY", "AMOUNT (RM)"]):
+        t_exp.rows[0].cells[idx].text = htxt
+    t_exp.rows[1].cells[0].text = "1."
+    t_exp.rows[1].cells[1].text = "Logistics & Speaker Package"
+    t_exp.rows[1].cells[2].text = "1"
+    t_exp.rows[1].cells[3].text = f"RM {total_exp:,.2f}"
+    t_exp.rows[2].cells[1].text = "TOTAL"
+    t_exp.rows[2].cells[3].text = f"RM {total_exp:,.2f}"
 
-    d.add_paragraph().add_run("9. CONCLUSION").bold = True
-    d.add_paragraph("We seek CCC approval for this programme.")
+    d.add_paragraph("8.2 Return On Investment:")
+    t_roi = d.add_table(rows=3, cols=3)
+    for idx, htxt in enumerate(["NO.", "PARTICULAR", "AMOUNT (RM)"]):
+        t_roi.rows[0].cells[idx].text = htxt
+    t_roi.rows[1].cells[0].text = "1."
+    t_roi.rows[1].cells[1].text = "CCC Grant & Sponsorship"
+    t_roi.rows[1].cells[2].text = f"RM {total_exp:,.2f}"
+    t_roi.rows[2].cells[1].text = "TOTAL"
+    t_roi.rows[2].cells[2].text = f"RM {total_exp:,.2f}"
 
-    d.add_paragraph().add_run("10.0 APPROVAL").bold = True
+    d.add_paragraph().add_run("9. APPROVAL AND CONCLUSION").bold = True
     d.add_paragraph("........................................")
     d.add_paragraph("Date:")
-    t_app = d.add_table(rows=3, cols=2)
-    t_app.rows[0].cells[0].text = "Prepared by:\nALI BIN AHMAD\nProgramme Manager\nDate:"
-    t_app.rows[0].cells[1].text = "Acknowledge by:\nSITI NUR AISYAH\nAmeerah, Huffaz Leadership Programme\nDate:"
-    t_app.rows[1].cells[0].text = "Recommended by:\nPROF. DR. NURUL FADZLIN BT HASBULLAH\nHead, Huffaz Leadership Programme\nDate:"
-    t_app.rows[1].cells[1].text = "Recommended by:\nFAIZAL KAMAL BIN MOHAMAD\nSenior Assistant Director, CCC\nDate:"
-    t_app.rows[2].cells[0].text = "Recommended by:\nNORHASLINA BINTI MOHD SHARIF\nSenior Assistant Director, CCC\nDate:"
-    t_app.rows[2].cells[1].text = "Approved by:\nMADAM SHAHRIZAD BINTI SA-IDUL HAJ\nDirector, Credited Co-Curricular Centre\nDate:"
-    d.save(str(p))
 
-    with open(p, "rb") as f:
-        res = client.post(
-            "/api/check",
-            data={"template_id": "hlp-ccc-standard", "run_ai": "false"},
-            files={"file": ("hlp_ccc_valid.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+    sig_slots = [
+        ("Prepared By:\nSITI NUR AISYAH\nSecretary of Programme\nDate:", "Checked By:\nALI BIN AHMAD\nProgramme Manager\nDate:"),
+        ("Verified By:\nDR. AHMAD KAMIL\nLecturer / Advisor\nDate:", "Acknowledged By:\nMDM. RAHAIDAH RAMLI\nSenior Assistant Director\nCredited Co-Curricular Centre\nDate:"),
+    ]
+    if include_escalation_sigs:
+        sig_slots.extend([
+            ("Recommended By:\nMDM. RUZAI SYARILILI AIYU ABD RASHID\nDeputy Director\nCredited Co-Curricular Centre\nDate:", "Recommended By:\nMDM. SHAHRIZAD SA-IDUL HAJ\nDirector\nCredited Co-Curricular Centre\nDate:"),
+            ("Recommended By:\nPROF. DATO' DR. MOHAMAD FAUZAN BIN NOORDIN\nDeputy Rector\nStudent Development and Community Engagement\nDate:", "Approved By:\nMDM. NAAIMAH BT MAT @ AHMAD RADZI\nExecutive Finance Director\nFinance Division\nDate:"),
+            ("Approved By:\nPROF. EMERITUS DATUK DR. OSMAN BAKAR\nRector International Islamic University Malaysia\nDate:", ""),
+        ])
+    else:
+        sig_slots.append(
+            ("Recommended By:\nMDM. RUZAI SYARILILI AIYU ABD RASHID\nDeputy Director\nCredited Co-Curricular Centre\nDate:", "Approved By:\nMDM. SHAHRIZAD SA-IDUL HAJ\nDirector\nCredited Co-Curricular Centre\nDate:")
         )
-    assert res.status_code == 200
-    body = res.json()
-    codes = {i["code"] for i in body["issues"]}
-    assert "UNFILLED_BLANK_LINE" not in codes
-    assert "EMPTY_DETAIL_FIELD" not in codes
-    assert "MISSING_SIGNATORY_ROLE" not in codes
-    assert "SIGNATORY_PERSON_DIFFERS" not in codes
-    assert "SIGNATORY_ORDER_WRONG" not in codes
-    assert "TABLE_MISSING_COLUMNS" not in codes
+
+    t_app = d.add_table(rows=len(sig_slots), cols=2)
+    for r_i, (left_t, right_t) in enumerate(sig_slots):
+        t_app.rows[r_i].cells[0].text = left_t
+        t_app.rows[r_i].cells[1].text = right_t
+
+    for tbl in d.tables:
+        for row in tbl.rows:
+            for cell in row.cells:
+                for p_el in cell.paragraphs:
+                    for run in p_el.runs:
+                        run.font.name = font_name
+                        run.font.size = Pt(font_pt)
+
+    d.save(str(path))
+
+
+def test_ccc_below_20k_seed_and_dual_font_letter_and_20k_cap(client, tmp_path):
+    tpl_res = client.get("/api/templates/ccc-below-20k")
+    assert tpl_res.status_code == 200
+    tpl = tpl_res.json()
+    assert len(tpl["rules"]["structure_rules"]["signatory_roles"]) == 6
+    assert tpl["rules"]["sanity_rules"]["max_total_budget_rm"] == 20000.0
+
+    # Compliant Below-RM20K Letter Tahoma 11pt draft passes with 0 must_fix
+    ok_path = tmp_path / "ccc_below_ok.docx"
+    _make_ccc_test_docx(ok_path, paper_letter=True, font_name="Tahoma", font_pt=11.0, total_exp=1500.0, include_escalation_sigs=False)
+    with open(ok_path, "rb") as f:
+        res_ok = client.post(
+            "/api/check",
+            data={"template_id": "ccc-below-20k", "run_ai": "false"},
+            files={"file": ("ccc_below_ok.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+    assert res_ok.status_code == 200
+    b_ok = res_ok.json()
+    assert b_ok["must_fix_count"] == 0, f"Unexpected must_fix issues: {[i for i in b_ok['issues'] if i['severity'] == 'must_fix']}"
+    ok_codes = {i["code"] for i in b_ok["issues"]}
+    assert "PAPER_SIZE_MISMATCH" not in ok_codes
+    assert "FONT_FAMILY_MISMATCH" not in ok_codes
+    assert "UNFILLED_BLANK_LINE" not in ok_codes
+    assert "EMPTY_DETAIL_FIELD" not in ok_codes
+    assert "SIGNATORY_PERSON_DIFFERS" not in ok_codes
+
+    # Over-RM20K budget checked against ccc-below-20k triggers must_fix BUDGET_TOTAL_CAP_EXCEEDED
+    over_path = tmp_path / "ccc_below_over20k.docx"
+    _make_ccc_test_docx(over_path, paper_letter=False, font_name="Times New Roman", font_pt=12.0, total_exp=25000.0, include_escalation_sigs=False)
+    with open(over_path, "rb") as f:
+        res_over = client.post(
+            "/api/check",
+            data={"template_id": "ccc-below-20k", "run_ai": "false"},
+            files={"file": ("ccc_below_over20k.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+    assert res_over.status_code == 200
+    cap_issues = [i for i in res_over.json()["issues"] if i["code"] == "BUDGET_TOTAL_CAP_EXCEEDED"]
+    assert cap_issues and cap_issues[0]["severity"] == "must_fix"
+
+
+def test_ccc_above_20k_escalation_and_below_threshold_warning(client, tmp_path):
+    tpl_res = client.get("/api/templates/ccc-above-20k")
+    assert tpl_res.status_code == 200
+    tpl = tpl_res.json()
+    assert len(tpl["rules"]["structure_rules"]["signatory_roles"]) == 9
+    assert tpl["rules"]["sanity_rules"]["max_total_budget_rm"] is None
+    assert tpl["rules"]["sanity_rules"]["min_total_budget_rm"] == 20000.0
+
+    # Submitting a 6-sig RM 5,000 Below-20K draft against ccc-above-20k triggers missing escalation must_fix + below-threshold warning
+    short_path = tmp_path / "ccc_6sig_5k.docx"
+    _make_ccc_test_docx(short_path, paper_letter=False, font_name="Times New Roman", font_pt=12.0, total_exp=5000.0, include_escalation_sigs=False)
+    with open(short_path, "rb") as f:
+        res_short = client.post(
+            "/api/check",
+            data={"template_id": "ccc-above-20k", "run_ai": "false"},
+            files={"file": ("ccc_6sig_5k.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+    assert res_short.status_code == 200
+    b_short = res_short.json()
+    short_codes = {i["code"] for i in b_short["issues"]}
+    assert "MISSING_SIGNATORY_ROLE" in short_codes
+    assert "BUDGET_BELOW_THRESHOLD" in short_codes
+    assert b_short["must_fix_count"] >= 2
+
+    # Compliant 9-sig RM 25,000 A4 Times New Roman 12pt draft passes ccc-above-20k with 0 must_fix
+    full_path = tmp_path / "ccc_above_ok.docx"
+    _make_ccc_test_docx(full_path, paper_letter=False, font_name="Times New Roman", font_pt=12.0, total_exp=25000.0, include_escalation_sigs=True)
+    with open(full_path, "rb") as f:
+        res_full = client.post(
+            "/api/check",
+            data={"template_id": "ccc-above-20k", "run_ai": "false"},
+            files={"file": ("ccc_above_ok.docx", f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+        )
+    assert res_full.status_code == 200
+    b_full = res_full.json()
+    assert b_full["must_fix_count"] == 0, f"Unexpected must_fix issues: {[i for i in b_full['issues'] if i['severity'] == 'must_fix']}"
+    full_codes = {i["code"] for i in b_full["issues"]}
+    assert "BUDGET_TOTAL_CAP_EXCEEDED" not in full_codes
+    assert "BUDGET_BELOW_THRESHOLD" not in full_codes
+    assert "SIGNATORY_PERSON_DIFFERS" not in full_codes
 
 
 def test_malformed_currency_typo_and_single_day_tentative_table(client, tmp_path):

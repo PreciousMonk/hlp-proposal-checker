@@ -32,7 +32,50 @@ def seed_initial_data() -> None:
     if db.list_templates():
         return
 
-    from backend.models import SignatoryRoleRule
+    from backend.engine.rule_extractor import _SECTION_ALIASES
+    from backend.models import RequiredSectionRule, RequiredTableRule, SignatoryRoleRule
+
+    def _build_ccc_sections() -> list[RequiredSectionRule]:
+        spec = [
+            ("introduction", "INTRODUCTION", "1"),
+            ("background", "BACKGROUND OF THE PROGRAMME", "2"),
+            ("objectives", "OBJECTIVE OF THE PROGRAMME", "3"),
+            ("impact", "PROGRAMME IMPACT", "4"),
+            ("details", "DETAILS OF THE PROGRAMME", "5"),
+            ("tentative", "PROGRAMME SCHEDULE", "6"),
+            ("committee", "LIST OF COMMITTEES", "7"),
+            ("budget", "BUDGET IMPLICATION", "8"),
+            ("approval_conclusion", "APPROVAL AND CONCLUSION", "9"),
+        ]
+        return [
+            RequiredSectionRule(
+                canonical_key=ck,
+                display_title=title,
+                expected_number=num,
+                required=True,
+                severity="must_fix",
+                aliases=_SECTION_ALIASES.get(ck, [title.lower()]),
+            )
+            for ck, title, num in spec
+        ]
+
+    def _build_ccc_tables() -> list[RequiredTableRule]:
+        return [
+            RequiredTableRule(table_type="details", label="Programme Details Table", expected_columns=[], required=True, severity="must_fix"),
+            RequiredTableRule(table_type="tentative", label="Programme Tentative / Schedule Table", expected_columns=["TIME", "PROGRAMME"], required=True, severity="must_fix"),
+            RequiredTableRule(table_type="committee", label="Committee Members Table", expected_columns=["No.", "Name", "Matric No.", "Position"], required=False, severity="warning"),
+            RequiredTableRule(table_type="budget", label="Expenditure / Budget Table", expected_columns=["NO.", "PARTICULAR", "QUANTITY", "AMOUNT (RM)"], required=True, severity="must_fix"),
+            RequiredTableRule(table_type="approval", label="Approval & Signatory Block", expected_columns=[], required=True, severity="must_fix"),
+        ]
+
+    def _build_ccc_base_signatories() -> list[SignatoryRoleRule]:
+        return [
+            SignatoryRoleRule(role_label="Prepared by", aliases=["Prepared by", "Prepared By", "Disediakan oleh"], expected_person_hint=None, expected_title_hint="Secretary of Programme", required=True, severity="must_fix"),
+            SignatoryRoleRule(role_label="Checked by", aliases=["Checked by", "Checked By", "Disemak oleh"], expected_person_hint=None, expected_title_hint="Programme Manager", required=True, severity="must_fix"),
+            SignatoryRoleRule(role_label="Verified by", aliases=["Verified by", "Verified By", "Disahkan oleh"], expected_person_hint=None, expected_title_hint="Lecturer / Trainer / Instructor / Facilitator", required=True, severity="must_fix"),
+            SignatoryRoleRule(role_label="Acknowledged by", aliases=["Acknowledged by", "Acknowledge by", "Acknowledge By", "Acknowledged By"], expected_person_hint="MDM. RAHAIDAH RAMLI", expected_title_hint="Senior Assistant Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
+            SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By", "Disokong oleh"], expected_person_hint="MDM. RUZAI SYARILILI AIYU ABD RASHID", expected_title_hint="Deputy Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
+        ]
 
     seeds = [
         {
@@ -40,35 +83,33 @@ def seed_initial_data() -> None:
             "name": "HLP Standard Proposal Template",
             "category": "HLP Internal",
             "description": (
-                "Official Huffaz Leadership Program (HLP) proposal template: A4 portrait, "
+                "Official Huffaz Leadership Program (HLP) internal proposal template: A4 portrait, "
                 "1.0 in margins, Times New Roman 12 pt, cover page with HLP/IIUM logos, "
-                "9 structured sections, Committee & Expenditure tables, and HLP Approval block."
+                "9 structured sections, Committee & Expenditure tables, and 3-signatory HLP Approval block."
             ),
             "source_file": "HLP_Proposal_Template.docx",
             "is_default": True,
         },
         {
-            "id": "hlp-ccc-standard",
-            "name": "HLP → CCC Standard Proposal (6-Signatory MADANI)",
-            "category": "HLP → CCC",
+            "id": "ccc-below-20k",
+            "name": "CCC Official Student Proposal (Below RM 20K)",
+            "category": "CCC Official (≤ RM 20K)",
             "description": (
-                "Official HLP-to-CCC submission format: A4, 1.0 in margins, Times New Roman 12 pt, "
-                "10 sections (Programme Schedule, Budget Implication, MADANI S.C.R.I.P.T), "
-                "and the 6-signatory HLP + CCC chain."
+                "Official CCC template for student budgets up to RM 20,000: Letter or A4, Tahoma 11 pt (or Times New Roman 12 pt), "
+                "9 sections incl. MADANI S.C.R.I.P.T, Return On Investment & Approval/Conclusion, and 6-signatory CCC approval up to Director of CCC."
             ),
-            "source_file": "HLP_CCC_Standard_Proposal_Template.docx",
+            "source_file": "CCC_Student_Proposal_Template_Below_RM20K.pdf",
             "is_default": False,
         },
         {
-            "id": "ccc-ccap-madani",
-            "name": "CCC-Level Proposal Format (CCAP / MADANI)",
-            "category": "CCC / CCAP",
+            "id": "ccc-above-20k",
+            "name": "CCC Official Student Proposal (Above RM 20K)",
+            "category": "CCC Official (> RM 20K)",
             "description": (
-                "Credited Co-Curricular Centre (CCC) full proposal format with justified "
-                "Times New Roman 12 pt body text, MADANI S.C.R.I.P.T impact alignment, "
-                "Programme Details & Schedule tables, Expenses/Fees budget tables, and CCC Director sign-off."
+                "Official CCC escalation template for budgets exceeding RM 20,000: same 9-section CCC format with "
+                "9 signatories escalating from Director of CCC to Deputy Rector (SDCE), Executive Finance Director, and Rector IIUM."
             ),
-            "source_file": "CCC_Proposal_Maqasid_Quran_Tafsir.docx",
+            "source_file": "CCC_Student_Proposal_Template_Above_RM20K.pdf",
             "is_default": False,
         },
     ]
@@ -83,35 +124,61 @@ def seed_initial_data() -> None:
         rules = extract_rules_from_document(parsed)
         if item["id"] == "hlp-standard":
             rules.layout_rules.cover_logos_min = 1
-        elif item["id"] == "hlp-ccc-standard":
-            rules.layout_rules.cover_page_required = True
-            rules.layout_rules.cover_fields_required = []
-            rules.layout_rules.cover_logos_min = 1
-            rules.layout_rules.page_numbers_required = False
-            rules.structure_rules.require_madani_script = True
-            for tb in rules.structure_rules.required_tables:
-                if tb.table_type == "budget":
-                    tb.expected_columns = ["No.", "Particulars", "Quantity", "Total (RM)"]
-            rules.structure_rules.signatory_roles = [
-                SignatoryRoleRule(role_label="Prepared by", aliases=["Prepared by", "Prepared By", "Disediakan oleh"], expected_person_hint=None, expected_title_hint="Programme Manager", required=True, severity="must_fix"),
-                SignatoryRoleRule(role_label="Checked / Verified by", aliases=["Checked by", "Checked By", "Verified by", "Verified By"], expected_person_hint=None, expected_title_hint="Ameerah / President, Huffaz Leadership Programme", required=True, severity="must_fix"),
-                SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By"], expected_person_hint="PROF. DR. NURUL FADZLIN BINTI HASBULLAH", expected_title_hint="Head of Huffaz Leadership Programme", required=True, severity="must_fix"),
-                SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By"], expected_person_hint="FAIZAL KAMAL BIN MOHAMED", expected_title_hint="Senior Assistant Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
-                SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By"], expected_person_hint="NORHASLINA BINTI MOHD SHARIF", expected_title_hint="Senior Assistant Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
-                SignatoryRoleRule(role_label="Approved by", aliases=["Approved by", "Approved By", "Diluluskan oleh"], expected_person_hint="MADAM SHAHRIZAD BINTI SA-IDUL HAJ", expected_title_hint="Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
-            ]
-        elif item["id"] == "ccc-ccap-madani":
-            rules.layout_rules.margins.top_in = 1.0
-            rules.layout_rules.margins.bottom_in = 1.0
-            rules.layout_rules.margins.left_in = 1.0
-            rules.layout_rules.margins.right_in = 1.0
-            rules.layout_rules.margins.tolerance_in = 0.35
-            rules.layout_rules.margins.severity = "warning"
-            rules.layout_rules.cover_logos_min = 1
-            for sig in rules.structure_rules.signatory_roles:
-                if "SHAHRUL" in (sig.expected_person_hint or "").upper() or sig.expected_title_hint == "Dean":
-                    sig.required = False
+        elif item["id"] in ("ccc-below-20k", "ccc-above-20k"):
+            lr = rules.layout_rules
+            lr.page_size = "A4|Letter"
+            lr.body_font = "Tahoma / Times New Roman"
+            lr.body_font_aliases = ["Tahoma", "Times New Roman", "TimesNewRoman", "Times", "Nimbus Roman"]
+            lr.body_font_size_pt = 11.5
+            lr.body_font_size_tolerance_pt = 0.6
+            lr.margins.top_in = 1.0
+            lr.margins.bottom_in = 1.0
+            lr.margins.left_in = 1.0
+            lr.margins.right_in = 1.0
+            lr.margins.tolerance_in = 0.35
+            lr.margins.severity = "warning"
+            lr.cover_page_required = False
+            lr.cover_fields_required = []
+            lr.cover_logos_min = 1
+            lr.page_numbers_required = False
+            lr.body_alignment = None
+            lr.check_line_spacing = False
+            lr.extraction_note = "Official CCC Student Proposal PDF template: allows Letter or A4 and Tahoma 11 pt or Times New Roman 12 pt."
+
+            sr = rules.structure_rules
+            sr.required_sections = _build_ccc_sections()
+            sr.require_madani_script = True
+            sr.required_details_fields = ["Name of Programme", "Date / Day", "Venue", "Organiser", "Participants"]
+            sr.required_tables = _build_ccc_tables()
+            sr.check_signatory_order = True
+            sr.check_signatory_titles = True
+            sr.check_signatory_dates = True
+
+            if item["id"] == "ccc-below-20k":
+                sr.signatory_roles = _build_ccc_base_signatories() + [
+                    SignatoryRoleRule(role_label="Approved by", aliases=["Approved by", "Approved By", "Diluluskan oleh"], expected_person_hint="MDM. SHAHRIZAD SA-IDUL HAJ", expected_title_hint="Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
+                ]
+                rules.sanity_rules.max_total_budget_rm = 20000.0
+                rules.sanity_rules.min_total_budget_rm = None
+            else:
+                sr.signatory_roles = _build_ccc_base_signatories() + [
+                    SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By", "Disokong oleh"], expected_person_hint="MDM. SHAHRIZAD SA-IDUL HAJ", expected_title_hint="Director, Credited Co-Curricular Centre", required=True, severity="must_fix"),
+                    SignatoryRoleRule(role_label="Recommended by", aliases=["Recommended by", "Recommended By", "Disokong oleh"], expected_person_hint="PROF. DATO' DR. MOHAMAD FAUZAN BIN NOORDIN", expected_title_hint="Deputy Rector, Student Development and Community Engagement", required=True, severity="must_fix"),
+                    SignatoryRoleRule(role_label="Approved by", aliases=["Approved by", "Approved By", "Diluluskan oleh"], expected_person_hint="MDM. NAAIMAH BT MAT @ AHMAD RADZI", expected_title_hint="Executive Finance Director, Finance Division", required=True, severity="must_fix"),
+                    SignatoryRoleRule(role_label="Approved by", aliases=["Approved by", "Approved By", "Diluluskan oleh"], expected_person_hint="PROF. EMERITUS DATUK DR. OSMAN BAKAR", expected_title_hint="Rector, International Islamic University Malaysia", required=True, severity="must_fix"),
+                ]
+                rules.sanity_rules.max_total_budget_rm = None
+                rules.sanity_rules.min_total_budget_rm = 20000.0
+            rules.sanity_rules.max_refreshment_per_pax_rm = 10.0
+
         summary = build_sample_summary(parsed)
+        if item["id"] in ("ccc-below-20k", "ccc-above-20k"):
+            summary.page_size = "A4 / Letter"
+            summary.body_font = "Tahoma / Times New Roman"
+            summary.body_font_size_pt = 11.0
+            summary.section_count = len(rules.structure_rules.required_sections)
+            summary.section_titles = [s.display_title for s in rules.structure_rules.required_sections]
+            summary.signatory_roles = [r.role_label for r in rules.structure_rules.signatory_roles]
         db.insert_template(
             template_id=item["id"],
             name=item["name"],

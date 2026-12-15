@@ -20,8 +20,8 @@ import {
 
 const BUNDLED_SAMPLES = new Set([
   'HLP_Proposal_Template.docx',
-  'HLP_CCC_Standard_Proposal_Template.docx',
-  'CCC_Proposal_Maqasid_Quran_Tafsir.docx',
+  'CCC_Student_Proposal_Template_Below_RM20K.pdf',
+  'CCC_Student_Proposal_Template_Above_RM20K.pdf',
 ]);
 
 const esc = (s) =>
@@ -417,8 +417,8 @@ function renderCheckerSetup() {
             Instant Demo Runs
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:0.5rem">
-            <button type="button" class="btn btn-secondary btn-sm" data-action="demo" data-key="ccc-ccap-madani" data-tpl="ccc-ccap-madani">
-              Demo: CCC Draft (Inspects RM Error)
+            <button type="button" class="btn btn-secondary btn-sm" data-action="demo" data-key="ccc-below-20k" data-tpl="ccc-below-20k">
+              Demo: CCC Draft vs Below RM 20K (Flags RM &amp; Signatories)
             </button>
             <button type="button" class="btn btn-secondary btn-sm" data-action="demo" data-key="hlp-standard" data-tpl="hlp-standard">
               Demo: Raw HLP Template (Flags Placeholders)

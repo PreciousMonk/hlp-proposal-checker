@@ -210,7 +210,10 @@ def run_sanity_checks(
                 continue
             if blk.kind == "heading":
                 ck = canonicalize_heading_title(text)
-                in_app_sec = ck == "approval"
+                if ck in ("approval", "approval_conclusion"):
+                    in_app_sec = True
+                elif in_app_sec and ck not in ("conclusion", "budget"):
+                    in_app_sec = False
                 continue
             loc = "Cover Page" if blk.kind == "cover_field" else f"Page {blk.page_hint}"
 
@@ -869,19 +872,48 @@ def run_sanity_checks(
                     )
 
         if rules.check_budget_policy:
-            if max_tot_cap > 0 and has_exp_tbl and total_exp > max_tot_cap + 0.01:
+            if max_tot_cap is not None and max_tot_cap > 0 and has_exp_tbl and total_exp > max_tot_cap + 0.01:
+                is_20k_gate = max_tot_cap >= 19999.0
                 issues.append(
                     CheckIssue(
                         id=next_id("bcap"),
                         category="sanity_checks",
-                        severity="warning",
+                        severity="must_fix" if is_20k_gate else "warning",
                         code="BUDGET_TOTAL_CAP_EXCEEDED",
-                        title=f"Total expenditure (RM {total_exp:,.2f}) exceeds RM {max_tot_cap:,.2f} CCC cap",
-                        message=f"Total planned expenditure is RM {total_exp:,.2f}, above CCC guideline (RM {max_tot_cap:,.2f}).",
+                        title=f"Total expenditure (RM {total_exp:,.2f}) exceeds RM {max_tot_cap:,.2f} limit",
+                        message=(
+                            f"Total planned expenditure (RM {total_exp:,.2f}) exceeds RM {max_tot_cap:,.2f}, requiring CCC Above RM 20K approval escalation (Deputy Rector, Finance Director, Rector)."
+                            if is_20k_gate
+                            else f"Total planned expenditure is RM {total_exp:,.2f}, above guideline (RM {max_tot_cap:,.2f})."
+                        ),
                         expected=f"<= RM {max_tot_cap:,.2f}",
                         found=f"RM {total_exp:,.2f}",
                         location="Expenditure Summary",
-                        fix_steps=f"Trim total expenditure within RM {max_tot_cap:,.2f} or document external sponsorship.",
+                        fix_steps=(
+                            "Budget exceeds RM 20,000.00 — switch to the CCC Official Student Proposal (Above RM 20K) template which requires Deputy Rector, Executive Finance Director, and Rector approval."
+                            if is_20k_gate
+                            else f"Trim total expenditure within RM {max_tot_cap:,.2f} or document external sponsorship."
+                        ),
+                        block_id=budget_tables[0].block_id,
+                    )
+                )
+            min_tot_cap = rules.min_total_budget_rm
+            if min_tot_cap is not None and min_tot_cap > 0 and has_exp_tbl and total_exp > 0 and total_exp <= min_tot_cap:
+                issues.append(
+                    CheckIssue(
+                        id=next_id("bmin"),
+                        category="sanity_checks",
+                        severity="warning",
+                        code="BUDGET_BELOW_THRESHOLD",
+                        title=f"Total expenditure (RM {total_exp:,.2f}) is <= RM {min_tot_cap:,.2f}",
+                        message=(
+                            f"Total planned expenditure is RM {total_exp:,.2f}. For budgets up to RM {min_tot_cap:,.2f}, "
+                            "CCC uses the 6-signatory Below RM 20K template (up to Director of CCC)."
+                        ),
+                        expected=f"> RM {min_tot_cap:,.2f} (or use Below RM 20K template)",
+                        found=f"RM {total_exp:,.2f}",
+                        location="Expenditure Summary",
+                        fix_steps="Switch to the CCC Official Student Proposal (Below RM 20K) template unless Rector approval is specifically required.",
                         block_id=budget_tables[0].block_id,
                     )
                 )

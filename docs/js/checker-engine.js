@@ -3,6 +3,7 @@ import { canonicalizeHeadingTitle, classifyBudgetKind } from './docx-parser.js';
 
 export const FONT_ALIAS_MAP = {
   'Times New Roman': ['Times New Roman', 'TimesNewRoman', 'Times', 'Nimbus Roman', 'Liberation Serif'],
+  Tahoma: ['Tahoma'],
   Arial: ['Arial', 'ArialMT', 'Helvetica'],
   Calibri: ['Calibri'],
   Cambria: ['Cambria'],
@@ -20,6 +21,7 @@ export const SECTION_ALIASES = {
   budget: ['expenditure', 'budget implication', 'budget', 'financial', 'belanjawan', 'perbelanjaan', 'anggaran perbelanjaan'],
   conclusion: ['conclusion', 'penutup', 'kesimpulan'],
   approval: ['approval', 'endorsement', 'pengesahan', 'kelulusan'],
+  approval_conclusion: ['approval and conclusion', 'conclusion and approval', 'approval', 'endorsement', 'conclusion', 'penutup', 'pengesahan', 'kelulusan'],
 };
 
 export const TABLE_LABELS = {
@@ -66,7 +68,8 @@ export const FIX_GUIDES = {
   BUDGET_GRAND_TOTAL_MISMATCH: 'Sum every item row inside the budget table and update the TOTAL row.',
   MISSING_BUDGET_TOTAL_ROW: 'Add a bottom row labeled TOTAL with the exact sum in RM.',
   BUDGET_REFRESHMENT_CAP_EXCEEDED: 'Reduce refreshment cost to <= RM 10.00/pax or note external sponsorship/self-funded contribution.',
-  BUDGET_TOTAL_CAP_EXCEEDED: 'Trim requested CCC expenditure within cap or specify income/external sponsor balance.',
+  BUDGET_TOTAL_CAP_EXCEEDED: 'Trim requested CCC expenditure within cap or switch to CCC Above RM 20K template.',
+  BUDGET_BELOW_THRESHOLD: 'Budget is <= RM 20,000 — switch to the CCC Official Student Proposal (Below RM 20K) template (6 signatories up to Director of CCC).',
   BUDGET_DEFICIT_UNEXPLAINED: 'Explicitly state CCC Grant Allocation or club reserve covering Expenditure > Income deficit.',
   MALFORMED_CURRENCY_TYPO: 'Fix malformed currency prefix (e.g. "R730.00" -> "RM 730.00").',
 };
@@ -105,7 +108,7 @@ function editDistLe1(a, b) {
   return diffs + (a.length - i) + (b.length - j) <= 1;
 }
 
-const NAME_NOISE = new Set(['prof', 'dr', 'madam', 'puan', 'pn', 'encik', 'en', 'mr', 'ms', 'mrs', 'ir', 'ts', 'ustaz', 'ustazah', 'dato', 'datin', 'binti', 'bt', 'bin', 'b', 'hj', 'hjh']);
+const NAME_NOISE = new Set(['prof', 'dr', 'madam', 'mdm', 'puan', 'pn', 'encik', 'en', 'mr', 'ms', 'mrs', 'ir', 'ts', 'ustaz', 'ustazah', 'dato', 'datin', 'datuk', 'tan', 'sri', 'emeritus', 'binti', 'bt', 'bin', 'b', 'hj', 'hjh']);
 function cleanNameTokens(str) {
   return (str || '')
     .replace(/[\u200b\u200c\u200d\ufeff’'`.,()\-]/g, ' ')
@@ -136,11 +139,30 @@ export function sigTitleMatches(expectedTitle, blob) {
   if (!expectedTitle || !blob) return true;
   const expLow = expectedTitle.toLowerCase();
   const bLow = blob.toLowerCase();
-  if (/(senior assistant director|administrative officer|ccc|credited co-curricular)/i.test(expLow) && !/director,?\s*credited/i.test(expLow)) {
+  if (expLow.includes('secretary') && !/(programme manager|program manager)/.test(expLow)) {
+    return bLow.includes('secretary');
+  }
+  if (/(lecturer|trainer|instructor|facilitator)/.test(expLow)) {
+    return /(lecturer|trainer|instructor|facilitator|advisor|head.*huffaz|head.*\bhlp\b)/.test(bLow);
+  }
+  if (expLow.includes('deputy director')) {
+    return bLow.includes('deputy director');
+  }
+  if (/(finance director|executive finance)/.test(expLow)) {
+    return /(finance director|executive finance|finance division)/.test(bLow);
+  }
+  if (expLow.includes('deputy rector')) {
+    return bLow.includes('deputy rector');
+  }
+  if (/\brector\b/.test(expLow) && !expLow.includes('deputy')) {
+    return /\brector\b/.test(bLow) && !bLow.includes('deputy rector');
+  }
+  const expNoAsst = expLow.replace(/(?:senior\s+)?assistant\s+director/g, '');
+  if (/(senior assistant director|administrative officer|ccc|credited co-curricular)/i.test(expLow) && !expNoAsst.includes('director')) {
     if (/(senior assistant director|assistant director|administrative officer|sen\.\s*administrative|credited co-curricular|\bccc\b)/i.test(bLow)) return true;
   }
-  if (/director/i.test(expLow) && !/assistant/i.test(expLow)) {
-    if (/\bdirector\b/i.test(bLow) && !/assistant\s+director/i.test(bLow)) return true;
+  if (/director/i.test(expLow) && !/(assistant|deputy|finance)/i.test(expLow)) {
+    if (/\bdirector\b/i.test(bLow) && !/(assistant\s+director|deputy\s+director|finance\s+director)/i.test(bLow)) return true;
   }
   if (/\bhead\b/i.test(expLow)) {
     if (/\bhead\b/i.test(bLow) && /(huffaz|\bhlp\b)/i.test(bLow)) return true;
@@ -489,17 +511,28 @@ export function checkProposalDoc(doc, tpl, options = {}) {
   // LAYER 1: LAYOUT & TYPOGRAPHY
   // =========================================================================
   const pm = doc.primary_page;
-  const [ew, eh] = (lr.page_size || 'A4').toLowerCase() === 'letter' ? [215.9, 279.4] : [210, 297];
-  if (Math.abs(pm.width_mm - ew) > 6.5 || Math.abs(pm.height_mm - eh) > 6.5) {
+  const parseDims = (ps) => {
+    const k = (ps || 'A4').trim().toLowerCase();
+    if (k === 'letter') return [215.9, 279.4];
+    const mm = /(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)/.exec(k);
+    if (mm) return [parseFloat(mm[1]), parseFloat(mm[2])];
+    return [210, 297];
+  };
+  const allowedSizes = (lr.page_size || 'A4').split(/[|/]/).map((s) => s.trim()).filter(Boolean);
+  const expPairs = allowedSizes.map(parseDims);
+  const sizeOk = expPairs.some(([ew, eh]) => Math.abs(pm.width_mm - ew) <= 8.0 && Math.abs(pm.height_mm - eh) <= 8.0);
+  const sizeLabel = allowedSizes.length > 1 ? allowedSizes.join(' or ') : (lr.page_size || 'A4');
+  const dimLabel = expPairs.map(([ew, eh]) => `${Math.round(ew)} × ${Math.round(eh)} mm`).join(' or ');
+  if (!sizeOk) {
     addIssue({
       id: nid('lay'), category: 'layout_typography', severity: 'must_fix', code: 'PAPER_SIZE_MISMATCH',
-      title: `Paper size is not ${lr.page_size}`,
-      message: `Sample uses ${lr.page_size} (${ew} × ${eh} mm), draft uses ${pm.width_mm.toFixed(1)} × ${pm.height_mm.toFixed(1)} mm.`,
-      expected: `${lr.page_size} (${ew} × ${eh} mm)`, found: `${pm.width_mm.toFixed(1)} × ${pm.height_mm.toFixed(1)} mm`,
-      location: 'Document Page Setup', fix_steps: `Set Paper Size to ${lr.page_size} in Page Setup.`
+      title: `Paper size is not ${sizeLabel}`,
+      message: `Sample allows ${sizeLabel} (${dimLabel}), draft uses ${pm.width_mm.toFixed(1)} × ${pm.height_mm.toFixed(1)} mm.`,
+      expected: `${sizeLabel} (${dimLabel})`, found: `${pm.width_mm.toFixed(1)} × ${pm.height_mm.toFixed(1)} mm`,
+      location: 'Document Page Setup', fix_steps: `Set Paper Size to ${sizeLabel} in Page Setup.`
     });
   } else {
-    passed.push({ id: nid('layp'), category: 'layout_typography', title: `Paper size matches ${lr.page_size}`, detail: `${pm.width_mm.toFixed(1)} × ${pm.height_mm.toFixed(1)} mm (${pm.orientation}).` });
+    passed.push({ id: nid('layp'), category: 'layout_typography', title: `Paper size matches ${sizeLabel}`, detail: `${pm.width_mm.toFixed(1)} × ${pm.height_mm.toFixed(1)} mm (${pm.orientation}).` });
   }
 
   if (lr.margins?.enabled) {
@@ -735,6 +768,14 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       const ci = lvl1.findIndex((h) => h.canonical_key === 'introduction_background');
       if (ci >= 0) return [ci, lvl1[ci].block_id];
     }
+    if (sec.canonical_key === 'approval_conclusion') {
+      const aci = lvl1.findIndex((h) => h.canonical_key === 'approval' || h.canonical_key === 'conclusion');
+      if (aci >= 0) return [aci, lvl1[aci].block_id];
+    }
+    if (sec.canonical_key === 'approval' || sec.canonical_key === 'conclusion') {
+      const aci = lvl1.findIndex((h) => h.canonical_key === 'approval_conclusion');
+      if (aci >= 0) return [aci, lvl1[aci].block_id];
+    }
     for (let i = 0; i < lvl1.length; i++) {
       const tl = lvl1[i].clean_title.toLowerCase();
       if ((sec.aliases || []).some((al) => tl.includes(al.toLowerCase()) || al.toLowerCase().includes(tl))) return [i, lvl1[i].block_id];
@@ -907,6 +948,11 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       }
     }
 
+    const roleCounts = new Map();
+    for (const r of sr.signatory_roles) {
+      if (r.required) roleCounts.set(r.role_label, (roleCounts.get(r.role_label) || 0) + 1);
+    }
+
     let missSig = 0;
     for (const role of sr.signatory_roles) {
       if (!role.required) continue;
@@ -914,13 +960,21 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       const matchingCells = appCells.filter((c) =>
         c.role_label === role.role_label || cands.some((cd) => c.raw_cell.toLowerCase().includes(cd.toLowerCase()))
       );
-      if (!matchingCells.length && !cands.some((c) => appText.includes(c.toLowerCase()))) {
+      let slotMissing = false;
+      const reqCount = roleCounts.get(role.role_label) || 0;
+      if (reqCount > 1 && matchingCells.length < reqCount && role.expected_person_hint) {
+        const pHit = matchingCells.some((c) => personNameMatches(role.expected_person_hint, c.raw_cell));
+        const tHit = Boolean(role.expected_title_hint && matchingCells.some((c) => sigTitleMatches(role.expected_title_hint, c.raw_cell)));
+        if (!pHit && !tHit) slotMissing = true;
+      }
+      if ((!matchingCells.length && !cands.some((c) => appText.includes(c.toLowerCase()))) || slotMissing) {
         missSig++;
+        const slotDesc = slotMissing ? ` (${role.expected_title_hint || role.expected_person_hint})` : '';
         addIssue({
           id: nid('sig'), category: 'structure_signatories', severity: role.severity, code: 'MISSING_SIGNATORY_ROLE',
-          title: `Missing approval signatory: ${role.role_label}`, message: `Approval block is missing '${role.role_label}'.`,
-          expected: role.role_label, found: 'Not found in Approval block', location: 'Approval Section',
-          fix_steps: `Add '${role.role_label}' signature slot.`, block_id: appBid
+          title: `Missing approval signatory: ${role.role_label}${slotDesc}`, message: `Approval block is missing '${role.role_label}${slotDesc}'.`,
+          expected: role.role_label + (role.expected_title_hint ? ` (${role.expected_title_hint})` : ''), found: 'Not found in Approval block', location: 'Approval Section',
+          fix_steps: `Add '${role.role_label}' signature slot${role.expected_person_hint ? ' for ' + role.expected_person_hint : ''}.`, block_id: appBid
         });
       } else {
         let bestCell = matchingCells[0] || null;
@@ -983,8 +1037,8 @@ export function checkProposalDoc(doc, tpl, options = {}) {
       if (!txt) continue;
       if (b.kind === 'heading') {
         const ck = canonicalizeHeadingTitle(txt);
-        if (ck === 'approval') inAppSec = true;
-        else if (inAppSec) inAppSec = false;
+        if (ck === 'approval' || ck === 'approval_conclusion') inAppSec = true;
+        else if (inAppSec && ck !== 'conclusion' && ck !== 'budget') inAppSec = false;
         continue;
       }
       const loc = b.kind === 'cover_field' ? 'Cover Page' : `Page ${b.page_hint}`;
@@ -1224,7 +1278,7 @@ export function checkProposalDoc(doc, tpl, options = {}) {
   if ((san.check_budget_math || san.check_budget_policy) && budTbls.length) {
     let mathErr = 0, numErr = 0, totalExp = 0, totalInc = 0, hasExpTbl = false, hasIncTbl = false;
     const maxRefCap = san.max_refreshment_per_pax_rm ?? 10.0;
-    const maxTotalCap = san.max_total_budget_rm ?? 3000.0;
+    const maxTotalCap = san.max_total_budget_rm !== undefined ? san.max_total_budget_rm : 3000.0;
 
     budTbls.forEach((tbl, tidx) => {
       if (tbl.rows.length < 2) return;
@@ -1432,13 +1486,32 @@ export function checkProposalDoc(doc, tpl, options = {}) {
     });
 
     if (san.check_budget_policy !== false) {
-      if (maxTotalCap > 0 && hasExpTbl && totalExp > maxTotalCap + 0.01) {
+      if (maxTotalCap !== null && maxTotalCap > 0 && hasExpTbl && totalExp > maxTotalCap + 0.01) {
+        const is20kGate = maxTotalCap >= 19999;
         addIssue({
-          id: nid('san'), category: 'sanity_checks', severity: 'warning', code: 'BUDGET_TOTAL_CAP_EXCEEDED',
-          title: `Total expenditure (${fmtRM(totalExp)}) exceeds ${fmtRM(maxTotalCap)} CCC cap`,
-          message: `Total planned expenditure is ${fmtRM(totalExp)}, above default CCC guideline (${fmtRM(maxTotalCap)}).`,
+          id: nid('san'), category: 'sanity_checks', severity: is20kGate ? 'must_fix' : 'warning', code: 'BUDGET_TOTAL_CAP_EXCEEDED',
+          title: `Total expenditure (${fmtRM(totalExp)}) exceeds ${fmtRM(maxTotalCap)} limit`,
+          message: is20kGate
+            ? `Total planned expenditure (${fmtRM(totalExp)}) exceeds ${fmtRM(maxTotalCap)}, requiring CCC Above RM 20K approval escalation.`
+            : `Total planned expenditure is ${fmtRM(totalExp)}, above default CCC guideline (${fmtRM(maxTotalCap)}).`,
           expected: `<= ${fmtRM(maxTotalCap)}`, found: fmtRM(totalExp),
-          location: 'Expenditure Summary', fix_steps: `Trim expenditure within ${fmtRM(maxTotalCap)} or note external sponsor funding.`, block_id: budTbls[0].block_id
+          location: 'Expenditure Summary',
+          fix_steps: is20kGate
+            ? 'Budget exceeds RM 20,000.00 — switch to the CCC Official Student Proposal (Above RM 20K) template.'
+            : `Trim expenditure within ${fmtRM(maxTotalCap)} or note external sponsor funding.`,
+          block_id: budTbls[0].block_id
+        });
+      }
+      const minTotalCap = san.min_total_budget_rm ?? null;
+      if (minTotalCap && minTotalCap > 0 && hasExpTbl && totalExp > 0 && totalExp <= minTotalCap) {
+        addIssue({
+          id: nid('san'), category: 'sanity_checks', severity: 'warning', code: 'BUDGET_BELOW_THRESHOLD',
+          title: `Total expenditure (${fmtRM(totalExp)}) is <= ${fmtRM(minTotalCap)}`,
+          message: `Total expenditure is ${fmtRM(totalExp)}. Budgets up to ${fmtRM(minTotalCap)} use the 6-signatory Below RM 20K template.`,
+          expected: `> ${fmtRM(minTotalCap)} (or use Below RM 20K template)`, found: fmtRM(totalExp),
+          location: 'Expenditure Summary',
+          fix_steps: 'Switch to the CCC Official Student Proposal (Below RM 20K) template unless Rector approval is specifically required.',
+          block_id: budTbls[0].block_id
         });
       }
       if (san.check_budget_deficit !== false && hasIncTbl && hasExpTbl && totalExp > totalInc + 0.01) {

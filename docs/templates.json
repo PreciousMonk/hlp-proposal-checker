@@ -1,26 +1,26 @@
 {
-  "version": 2,
-  "updated_at": "2026-12-10T20:19:00Z",
+  "version": 3,
   "templates": [
     {
       "id": "hlp-standard",
       "name": "HLP Standard Proposal Template",
       "category": "HLP Internal",
-      "description": "Official Huffaz Leadership Program (HLP) proposal template: A4 portrait, 1.0 in margins, Times New Roman 12 pt, cover page with HLP/IIUM logos, 9 structured sections, Committee & Expenditure tables, and HLP Approval block.",
+      "description": "Official Huffaz Leadership Program (HLP) internal proposal template: A4 portrait, 1.0 in margins, Times New Roman 12 pt, cover page with HLP/IIUM logos, 9 structured sections, Committee & Expenditure tables, and 3-signatory HLP Approval block.",
       "filename": "HLP_Proposal_Template.docx",
       "file_type": "docx",
       "is_default": true,
-      "sample_available_online": true,
+      "created_at": "2026-12-15T10:34:41+00:00",
+      "updated_at": "2026-12-15T10:34:41+00:00",
       "sample_summary": {
         "page_size": "A4",
         "margins_in": {
-          "top": 1,
-          "bottom": 1,
-          "left": 1,
-          "right": 1
+          "top": 1.0,
+          "bottom": 1.0,
+          "left": 1.0,
+          "right": 1.0
         },
         "body_font": "Times New Roman",
-        "body_font_size_pt": 12,
+        "body_font_size_pt": 12.0,
         "cover_logos_count": 2,
         "section_count": 9,
         "section_titles": [
@@ -53,10 +53,10 @@
           "page_size": "A4",
           "orientation": "portrait",
           "margins": {
-            "top_in": 1,
-            "bottom_in": 1,
-            "left_in": 1,
-            "right_in": 1,
+            "top_in": 1.0,
+            "bottom_in": 1.0,
+            "left_in": 1.0,
+            "right_in": 1.0,
             "tolerance_in": 0.2,
             "enabled": true,
             "severity": "must_fix"
@@ -67,13 +67,12 @@
             "Times New Roman",
             "TimesNewRoman",
             "Times",
-            "Nimbus Roman",
-            "Liberation Serif"
+            "Nimbus Roman"
           ],
-          "body_font_size_pt": 12,
+          "body_font_size_pt": 12.0,
           "body_font_size_tolerance_pt": 0.5,
           "check_table_fonts": true,
-          "table_min_font_size_pt": 10,
+          "table_min_font_size_pt": 10.0,
           "heading_must_be_bold": true,
           "heading_must_be_uppercase": true,
           "body_alignment": null,
@@ -90,6 +89,7 @@
           ],
           "cover_logos_min": 1,
           "page_numbers_required": false,
+          "header_footer_required": false,
           "extraction_note": null
         },
         "structure_rules": {
@@ -346,9 +346,21 @@
           "submission_lead_severity": "must_fix",
           "check_budget_policy": true,
           "require_budget_grand_total": true,
-          "max_refreshment_per_pax_rm": 10,
-          "max_total_budget_rm": 3000,
+          "max_refreshment_per_pax_rm": 10.0,
+          "max_total_budget_rm": 3000.0,
+          "min_total_budget_rm": null,
           "check_budget_deficit": true
+        },
+        "ai_rules": {
+          "enabled": true,
+          "check_grammar_tone": true,
+          "check_objectives_clarity": true,
+          "check_iium_hlp_alignment": true,
+          "languages": [
+            "English",
+            "Bahasa Melayu"
+          ],
+          "custom_instructions": ""
         },
         "verdict_thresholds": {
           "ready_min_score": 85,
@@ -357,420 +369,27 @@
       }
     },
     {
-      "id": "hlp-ccc-standard",
-      "name": "HLP → CCC Standard Proposal (6-Signatory MADANI)",
-      "category": "HLP → CCC",
-      "description": "Official HLP-to-CCC submission format: A4, 1.0\" margins, Times New Roman 12pt, 10 sections (Programme Schedule, Budget Implication, MADANI S.C.R.I.P.T), and the 6-signatory HLP + CCC chain.",
-      "filename": "HLP_CCC_Standard_Proposal_Template.docx",
-      "file_type": "docx",
+      "id": "ccc-below-20k",
+      "name": "CCC Official Student Proposal (Below RM 20K)",
+      "category": "CCC Official (≤ RM 20K)",
+      "description": "Official CCC template for student budgets up to RM 20,000: Letter or A4, Tahoma 11 pt (or Times New Roman 12 pt), 9 sections incl. MADANI S.C.R.I.P.T, Return On Investment & Approval/Conclusion, and 6-signatory CCC approval up to Director of CCC.",
+      "filename": "CCC_Student_Proposal_Template_Below_RM20K.pdf",
+      "file_type": "pdf",
       "is_default": false,
-      "sample_available_online": true,
+      "created_at": "2026-12-15T10:34:41+00:00",
+      "updated_at": "2026-12-15T10:34:41+00:00",
       "sample_summary": {
-        "page_size": "A4",
+        "page_size": "A4 / Letter",
         "margins_in": {
-          "top": 1,
-          "bottom": 1,
-          "left": 1,
-          "right": 1
+          "top": 0.75,
+          "bottom": 2.53,
+          "left": 0.98,
+          "right": 0.92
         },
-        "body_font": "Times New Roman",
-        "body_font_size_pt": 12,
+        "body_font": "Tahoma / Times New Roman",
+        "body_font_size_pt": 11.0,
         "cover_logos_count": 1,
-        "section_count": 10,
-        "section_titles": [
-          "INTRODUCTION",
-          "BACKGROUND OF THE PROGRAMME",
-          "OBJECTIVES OF THE PROGRAMME",
-          "PROGRAMME IMPACT",
-          "DETAILS OF THE PROGRAMME",
-          "PROGRAMME SCHEDULE",
-          "LIST OF COMMITTEES",
-          "BUDGET IMPLICATION",
-          "CONCLUSION",
-          "APPROVAL"
-        ],
-        "tables_detected": [
-          "details",
-          "tentative",
-          "committee",
-          "budget",
-          "approval"
-        ],
-        "signatory_roles": [
-          "Prepared by",
-          "Checked / Verified by",
-          "Recommended by",
-          "Approved by"
-        ],
-        "page_count_est": 1,
-        "margins_estimated": false
-      },
-      "rules": {
-        "layout_rules": {
-          "page_size": "A4",
-          "orientation": "portrait",
-          "margins": {
-            "top_in": 1,
-            "bottom_in": 1,
-            "left_in": 1,
-            "right_in": 1,
-            "tolerance_in": 0.2,
-            "enabled": true,
-            "severity": "must_fix"
-          },
-          "check_margin_consistency": true,
-          "body_font": "Times New Roman",
-          "body_font_aliases": [
-            "Times New Roman",
-            "TimesNewRoman",
-            "Times",
-            "Nimbus Roman",
-            "Liberation Serif"
-          ],
-          "body_font_size_pt": 12,
-          "body_font_size_tolerance_pt": 0.5,
-          "check_table_fonts": true,
-          "table_min_font_size_pt": 10,
-          "heading_must_be_bold": true,
-          "heading_must_be_uppercase": true,
-          "body_alignment": "both",
-          "check_line_spacing": true,
-          "line_spacing": 1,
-          "line_spacing_tolerance": 0.25,
-          "cover_page_required": true,
-          "cover_fields_required": [],
-          "cover_logos_min": 1,
-          "page_numbers_required": false,
-          "extraction_note": null
-        },
-        "structure_rules": {
-          "required_sections": [
-            {
-              "canonical_key": "introduction",
-              "display_title": "INTRODUCTION",
-              "expected_number": "1",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "introduction",
-                "pendahuluan",
-                "pengenalan"
-              ]
-            },
-            {
-              "canonical_key": "background",
-              "display_title": "BACKGROUND OF THE PROGRAMME",
-              "expected_number": "2",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "background",
-                "rationale",
-                "latar belakang",
-                "rasional"
-              ]
-            },
-            {
-              "canonical_key": "objectives",
-              "display_title": "OBJECTIVES OF THE PROGRAMME",
-              "expected_number": "3",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "objectives",
-                "objective",
-                "aims",
-                "objektif",
-                "matlamat"
-              ]
-            },
-            {
-              "canonical_key": "impact",
-              "display_title": "PROGRAMME IMPACT",
-              "expected_number": "4",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "impact",
-                "programme impact",
-                "expected outcome",
-                "expected outcomes",
-                "impak",
-                "madani"
-              ]
-            },
-            {
-              "canonical_key": "details",
-              "display_title": "DETAILS OF THE PROGRAMME",
-              "expected_number": "5",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "details of the programme",
-                "programme details",
-                "program details",
-                "butiran program",
-                "maklumat program"
-              ]
-            },
-            {
-              "canonical_key": "tentative",
-              "display_title": "PROGRAMME SCHEDULE",
-              "expected_number": "6",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "programme tentatives",
-                "programme tentative",
-                "programme schedule",
-                "tentative",
-                "schedule",
-                "tentatif",
-                "aturcara"
-              ]
-            },
-            {
-              "canonical_key": "committee",
-              "display_title": "LIST OF COMMITTEES",
-              "expected_number": "7",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "committee members",
-                "list of committees",
-                "committee",
-                "organising committee",
-                "jawatankuasa",
-                "ahli jawatankuasa"
-              ]
-            },
-            {
-              "canonical_key": "budget",
-              "display_title": "BUDGET IMPLICATION",
-              "expected_number": "8",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "expenditure",
-                "budget implication",
-                "budget",
-                "financial",
-                "belanjawan",
-                "perbelanjaan",
-                "anggaran perbelanjaan"
-              ]
-            },
-            {
-              "canonical_key": "conclusion",
-              "display_title": "CONCLUSION",
-              "expected_number": "9",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "conclusion",
-                "penutup",
-                "kesimpulan"
-              ]
-            },
-            {
-              "canonical_key": "approval",
-              "display_title": "APPROVAL",
-              "expected_number": "10",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
-                "approval",
-                "endorsement",
-                "pengesahan",
-                "kelulusan"
-              ]
-            }
-          ],
-          "check_section_order": true,
-          "check_section_numbering": true,
-          "required_tables": [
-            {
-              "table_type": "details",
-              "label": "Programme Details Table",
-              "expected_columns": [],
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "table_type": "tentative",
-              "label": "Programme Tentative / Schedule Table",
-              "expected_columns": [
-                "Time",
-                "Activity / Tentative"
-              ],
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "table_type": "committee",
-              "label": "Committee Members Table",
-              "expected_columns": [
-                "Role",
-                "Name",
-                "Matric Number"
-              ],
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "table_type": "budget",
-              "label": "Expenditure / Budget Table",
-              "expected_columns": [
-                "No.",
-                "Particulars",
-                "Quantity",
-                "Total (RM)"
-              ],
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "table_type": "approval",
-              "label": "Approval & Signatory Block",
-              "expected_columns": [],
-              "required": true,
-              "severity": "must_fix"
-            }
-          ],
-          "required_details_fields": [
-            "Programme Title",
-            "Date / Day",
-            "Time",
-            "Venue",
-            "Organizer",
-            "Target Participants",
-            "Estimated Number of Participants"
-          ],
-          "signatory_roles": [
-            {
-              "role_label": "Prepared by",
-              "aliases": [
-                "Prepared by",
-                "Prepared By",
-                "Disediakan oleh"
-              ],
-              "expected_person_hint": null,
-              "expected_title_hint": "Programme Manager",
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "role_label": "Checked / Verified by",
-              "aliases": [
-                "Checked by",
-                "Checked By",
-                "Verified by",
-                "Verified By"
-              ],
-              "expected_person_hint": null,
-              "expected_title_hint": "Ameerah / President, Huffaz Leadership Programme",
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "role_label": "Recommended by",
-              "aliases": [
-                "Recommended by",
-                "Recommended By"
-              ],
-              "expected_person_hint": "PROF. DR. NURUL FADZLIN BINTI HASBULLAH",
-              "expected_title_hint": "Head of Huffaz Leadership Programme",
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "role_label": "Recommended by",
-              "aliases": [
-                "Recommended by",
-                "Recommended By"
-              ],
-              "expected_person_hint": "FAIZAL KAMAL BIN MOHAMED",
-              "expected_title_hint": "Senior Assistant Director, Credited Co-Curricular Centre",
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "role_label": "Recommended by",
-              "aliases": [
-                "Recommended by",
-                "Recommended By"
-              ],
-              "expected_person_hint": "NORHASLINA BINTI MOHD SHARIF",
-              "expected_title_hint": "Senior Assistant Director, Credited Co-Curricular Centre",
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "role_label": "Approved by",
-              "aliases": [
-                "Approved by",
-                "Approved By",
-                "Diluluskan oleh"
-              ],
-              "expected_person_hint": "MADAM SHAHRIZAD BINTI SA-IDUL HAJ",
-              "expected_title_hint": "Director, Credited Co-Curricular Centre",
-              "required": true,
-              "severity": "must_fix"
-            }
-          ],
-          "check_signatory_order": true,
-          "check_signatory_titles": true,
-          "check_signatory_dates": true,
-          "require_committee_matric_numbers": true,
-          "require_madani_script": true
-        },
-        "sanity_rules": {
-          "detect_placeholders": true,
-          "forbidden_template_phrases": [
-            "PROPOSAL ON[INSERT PROGRAMME TITLE HERE]",
-            "[Introduce the purpose of the proposal to obtain approval from the Credited Co-Curricular Centre (CCC) for organizing this Huffaz Leadership Programme (HLP) initiative in International Islamic University Malaysia (IIUM).]"
-          ],
-          "check_budget_math": true,
-          "check_budget_numbering": true,
-          "check_date_time_consistency": true,
-          "check_matric_format": true,
-          "check_cover_details_consistency": true,
-          "check_submission_lead_time": true,
-          "min_submission_lead_days": 21,
-          "submission_lead_severity": "must_fix",
-          "check_budget_policy": true,
-          "require_budget_grand_total": true,
-          "max_refreshment_per_pax_rm": 10,
-          "max_total_budget_rm": 3000,
-          "check_budget_deficit": true
-        },
-        "verdict_thresholds": {
-          "ready_min_score": 85,
-          "minor_max_must_fix": 2
-        }
-      }
-    },
-    {
-      "id": "ccc-ccap-madani",
-      "name": "CCC-Level Proposal Format (CCAP / MADANI)",
-      "category": "CCC / CCAP",
-      "description": "Credited Co-Curricular Centre (CCC) full proposal format with justified Times New Roman 12 pt body text, MADANI S.C.R.I.P.T impact alignment, Programme Details & Schedule tables, Expenses/Fees budget tables, and CCC Director sign-off.",
-      "filename": "CCC_Proposal_Maqasid_Quran_Tafsir.docx",
-      "file_type": "docx",
-      "is_default": false,
-      "sample_available_online": true,
-      "sample_summary": {
-        "page_size": "A4",
-        "margins_in": {
-          "top": 0.78,
-          "bottom": 0.19,
-          "left": 0.59,
-          "right": 0.49
-        },
-        "body_font": "Times New Roman",
-        "body_font_size_pt": 12,
-        "cover_logos_count": 1,
-        "section_count": 10,
+        "section_count": 9,
         "section_titles": [
           "INTRODUCTION",
           "BACKGROUND OF THE PROGRAMME",
@@ -780,30 +399,27 @@
           "PROGRAMME SCHEDULE",
           "LIST OF COMMITTEES",
           "BUDGET IMPLICATION",
-          "CONCLUSION",
-          "APPROVAL"
+          "APPROVAL AND CONCLUSION"
         ],
         "tables_detected": [
-          "details",
           "tentative",
-          "committee",
           "budget",
           "approval"
         ],
         "signatory_roles": [
           "Prepared by",
-          "Checked / Verified by",
-          "Recommended by",
-          "Recommended by",
+          "Checked by",
+          "Verified by",
+          "Acknowledged by",
           "Recommended by",
           "Approved by"
         ],
-        "page_count_est": 9,
-        "margins_estimated": false
+        "page_count_est": 5,
+        "margins_estimated": true
       },
       "rules": {
         "layout_rules": {
-          "page_size": "A4",
+          "page_size": "A4|Letter",
           "orientation": "portrait",
           "margins": {
             "top_in": 1.0,
@@ -814,32 +430,31 @@
             "enabled": true,
             "severity": "warning"
           },
-          "check_margin_consistency": false,
-          "body_font": "Times New Roman",
+          "check_margin_consistency": true,
+          "body_font": "Tahoma / Times New Roman",
           "body_font_aliases": [
+            "Tahoma",
             "Times New Roman",
             "TimesNewRoman",
             "Times",
-            "Nimbus Roman",
-            "Liberation Serif"
+            "Nimbus Roman"
           ],
-          "body_font_size_pt": 12,
-          "body_font_size_tolerance_pt": 0.5,
+          "body_font_size_pt": 11.5,
+          "body_font_size_tolerance_pt": 0.6,
           "check_table_fonts": true,
-          "table_min_font_size_pt": 10,
+          "table_min_font_size_pt": 10.0,
           "heading_must_be_bold": true,
           "heading_must_be_uppercase": true,
-          "body_alignment": "both",
-          "check_line_spacing": true,
-          "line_spacing": 1.03,
+          "body_alignment": null,
+          "check_line_spacing": false,
+          "line_spacing": null,
           "line_spacing_tolerance": 0.25,
-          "cover_page_required": true,
-          "cover_fields_required": [
-            "Proposal On"
-          ],
+          "cover_page_required": false,
+          "cover_fields_required": [],
           "cover_logos_min": 1,
           "page_numbers_required": false,
-          "extraction_note": "Sample uses CCC compact header margins; calibrated to 1.0 in (±0.35 in Warning) so standard A4 1-inch margins pass."
+          "header_footer_required": true,
+          "extraction_note": "Official CCC Student Proposal PDF template: allows Letter or A4 and Tahoma 11 pt or Times New Roman 12 pt."
         },
         "structure_rules": {
           "required_sections": [
@@ -945,7 +560,7 @@
             {
               "canonical_key": "budget",
               "display_title": "BUDGET IMPLICATION",
-              "expected_number": null,
+              "expected_number": "8",
               "required": true,
               "severity": "must_fix",
               "aliases": [
@@ -959,26 +574,18 @@
               ]
             },
             {
-              "canonical_key": "conclusion",
-              "display_title": "CONCLUSION",
-              "expected_number": "8",
+              "canonical_key": "approval_conclusion",
+              "display_title": "APPROVAL AND CONCLUSION",
+              "expected_number": "9",
               "required": true,
               "severity": "must_fix",
               "aliases": [
-                "conclusion",
-                "penutup",
-                "kesimpulan"
-              ]
-            },
-            {
-              "canonical_key": "approval",
-              "display_title": "APPROVAL",
-              "expected_number": "10.0",
-              "required": true,
-              "severity": "must_fix",
-              "aliases": [
+                "approval and conclusion",
+                "conclusion and approval",
                 "approval",
                 "endorsement",
+                "conclusion",
+                "penutup",
                 "pengesahan",
                 "kelulusan"
               ]
@@ -998,10 +605,8 @@
               "table_type": "tentative",
               "label": "Programme Tentative / Schedule Table",
               "expected_columns": [
-                "Session",
-                "Date",
-                "Day",
-                "Topic"
+                "TIME",
+                "PROGRAMME"
               ],
               "required": true,
               "severity": "must_fix"
@@ -1010,12 +615,13 @@
               "table_type": "committee",
               "label": "Committee Members Table",
               "expected_columns": [
-                "Role",
+                "No.",
                 "Name",
-                "Matric Number"
+                "Matric No.",
+                "Position"
               ],
-              "required": true,
-              "severity": "must_fix"
+              "required": false,
+              "severity": "warning"
             },
             {
               "table_type": "budget",
@@ -1040,13 +646,9 @@
           "required_details_fields": [
             "Name of Programme",
             "Date / Day",
-            "Time",
             "Venue",
             "Organiser",
-            "Collaborators",
-            "Speaker",
-            "Target Participants",
-            "Course Fee"
+            "Participants"
           ],
           "signatory_roles": [
             {
@@ -1057,22 +659,44 @@
                 "Disediakan oleh"
               ],
               "expected_person_hint": null,
-              "expected_title_hint": "Programme Manager of Programme",
+              "expected_title_hint": "Secretary of Programme",
               "required": true,
               "severity": "must_fix"
             },
             {
-              "role_label": "Checked / Verified by",
+              "role_label": "Checked by",
               "aliases": [
                 "Checked by",
                 "Checked By",
+                "Disemak oleh"
+              ],
+              "expected_person_hint": null,
+              "expected_title_hint": "Programme Manager",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Verified by",
+              "aliases": [
                 "Verified by",
                 "Verified By",
-                "Disemak oleh",
                 "Disahkan oleh"
               ],
-              "expected_person_hint": "PROF. DR. NURUL FADZLIN BT HASBULLAH",
-              "expected_title_hint": "Head of Huffaz Leadership Programme",
+              "expected_person_hint": null,
+              "expected_title_hint": "Lecturer / Trainer / Instructor / Facilitator",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Acknowledged by",
+              "aliases": [
+                "Acknowledged by",
+                "Acknowledge by",
+                "Acknowledge By",
+                "Acknowledged By"
+              ],
+              "expected_person_hint": "MDM. RAHAIDAH RAMLI",
+              "expected_title_hint": "Senior Assistant Director, Credited Co-Curricular Centre",
               "required": true,
               "severity": "must_fix"
             },
@@ -1081,40 +705,10 @@
               "aliases": [
                 "Recommended by",
                 "Recommended By",
-                "Supported by",
-                "Endorsed by",
                 "Disokong oleh"
               ],
-              "expected_person_hint": "PROF. DR. SHAHRUL NA’IM SIDEK",
-              "expected_title_hint": "Dean",
-              "required": false,
-              "severity": "must_fix"
-            },
-            {
-              "role_label": "Recommended by",
-              "aliases": [
-                "Recommended by",
-                "Recommended By",
-                "Supported by",
-                "Endorsed by",
-                "Disokong oleh"
-              ],
-              "expected_person_hint": "NORHASLINA BINTI MOHD SHARIF",
-              "expected_title_hint": "Sen. Administrative Officer (AFU) IIUM Gombak Campus",
-              "required": true,
-              "severity": "must_fix"
-            },
-            {
-              "role_label": "Recommended by",
-              "aliases": [
-                "Recommended by",
-                "Recommended By",
-                "Supported by",
-                "Endorsed by",
-                "Disokong oleh"
-              ],
-              "expected_person_hint": "FAISAL KAMAL BIN MOHAMED",
-              "expected_title_hint": "Sen. Administrative Officer (ADU) IIUM Gombak Campus",
+              "expected_person_hint": "MDM. RUZAI SYARILILI AIYU ABD RASHID",
+              "expected_title_hint": "Deputy Director, Credited Co-Curricular Centre",
               "required": true,
               "severity": "must_fix"
             },
@@ -1125,8 +719,8 @@
                 "Approved By",
                 "Diluluskan oleh"
               ],
-              "expected_person_hint": "MADAM SHAHRIZAD SA-IDUL HAJ",
-              "expected_title_hint": "Director of Credited Co-Curricular Centre (CCC), International Islamic University Malaysia (IIUM)",
+              "expected_person_hint": "MDM. SHAHRIZAD SA-IDUL HAJ",
+              "expected_title_hint": "Director, Credited Co-Curricular Centre",
               "required": true,
               "severity": "must_fix"
             }
@@ -1134,7 +728,7 @@
           "check_signatory_order": true,
           "check_signatory_titles": true,
           "check_signatory_dates": true,
-          "require_committee_matric_numbers": true,
+          "require_committee_matric_numbers": false,
           "require_madani_script": true
         },
         "sanity_rules": {
@@ -1150,9 +744,458 @@
           "submission_lead_severity": "must_fix",
           "check_budget_policy": true,
           "require_budget_grand_total": true,
-          "max_refreshment_per_pax_rm": 10,
-          "max_total_budget_rm": 3000,
+          "max_refreshment_per_pax_rm": 10.0,
+          "max_total_budget_rm": 20000.0,
+          "min_total_budget_rm": null,
           "check_budget_deficit": true
+        },
+        "ai_rules": {
+          "enabled": true,
+          "check_grammar_tone": true,
+          "check_objectives_clarity": true,
+          "check_iium_hlp_alignment": true,
+          "languages": [
+            "English",
+            "Bahasa Melayu"
+          ],
+          "custom_instructions": ""
+        },
+        "verdict_thresholds": {
+          "ready_min_score": 85,
+          "minor_max_must_fix": 2
+        }
+      }
+    },
+    {
+      "id": "ccc-above-20k",
+      "name": "CCC Official Student Proposal (Above RM 20K)",
+      "category": "CCC Official (> RM 20K)",
+      "description": "Official CCC escalation template for budgets exceeding RM 20,000: same 9-section CCC format with 9 signatories escalating from Director of CCC to Deputy Rector (SDCE), Executive Finance Director, and Rector IIUM.",
+      "filename": "CCC_Student_Proposal_Template_Above_RM20K.pdf",
+      "file_type": "pdf",
+      "is_default": false,
+      "created_at": "2026-12-15T10:34:42+00:00",
+      "updated_at": "2026-12-15T10:34:42+00:00",
+      "sample_summary": {
+        "page_size": "A4 / Letter",
+        "margins_in": {
+          "top": 0.64,
+          "bottom": 0.76,
+          "left": 1.0,
+          "right": 1.18
+        },
+        "body_font": "Tahoma / Times New Roman",
+        "body_font_size_pt": 11.0,
+        "cover_logos_count": 1,
+        "section_count": 9,
+        "section_titles": [
+          "INTRODUCTION",
+          "BACKGROUND OF THE PROGRAMME",
+          "OBJECTIVE OF THE PROGRAMME",
+          "PROGRAMME IMPACT",
+          "DETAILS OF THE PROGRAMME",
+          "PROGRAMME SCHEDULE",
+          "LIST OF COMMITTEES",
+          "BUDGET IMPLICATION",
+          "APPROVAL AND CONCLUSION"
+        ],
+        "tables_detected": [
+          "tentative",
+          "budget",
+          "approval"
+        ],
+        "signatory_roles": [
+          "Prepared by",
+          "Checked by",
+          "Verified by",
+          "Acknowledged by",
+          "Recommended by",
+          "Recommended by",
+          "Recommended by",
+          "Approved by",
+          "Approved by"
+        ],
+        "page_count_est": 5,
+        "margins_estimated": true
+      },
+      "rules": {
+        "layout_rules": {
+          "page_size": "A4|Letter",
+          "orientation": "portrait",
+          "margins": {
+            "top_in": 1.0,
+            "bottom_in": 1.0,
+            "left_in": 1.0,
+            "right_in": 1.0,
+            "tolerance_in": 0.35,
+            "enabled": true,
+            "severity": "warning"
+          },
+          "check_margin_consistency": true,
+          "body_font": "Tahoma / Times New Roman",
+          "body_font_aliases": [
+            "Tahoma",
+            "Times New Roman",
+            "TimesNewRoman",
+            "Times",
+            "Nimbus Roman"
+          ],
+          "body_font_size_pt": 11.5,
+          "body_font_size_tolerance_pt": 0.6,
+          "check_table_fonts": true,
+          "table_min_font_size_pt": 10.0,
+          "heading_must_be_bold": true,
+          "heading_must_be_uppercase": true,
+          "body_alignment": null,
+          "check_line_spacing": false,
+          "line_spacing": null,
+          "line_spacing_tolerance": 0.25,
+          "cover_page_required": false,
+          "cover_fields_required": [],
+          "cover_logos_min": 1,
+          "page_numbers_required": false,
+          "header_footer_required": true,
+          "extraction_note": "Official CCC Student Proposal PDF template: allows Letter or A4 and Tahoma 11 pt or Times New Roman 12 pt."
+        },
+        "structure_rules": {
+          "required_sections": [
+            {
+              "canonical_key": "introduction",
+              "display_title": "INTRODUCTION",
+              "expected_number": "1",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "introduction",
+                "pendahuluan",
+                "pengenalan"
+              ]
+            },
+            {
+              "canonical_key": "background",
+              "display_title": "BACKGROUND OF THE PROGRAMME",
+              "expected_number": "2",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "background",
+                "rationale",
+                "latar belakang",
+                "rasional"
+              ]
+            },
+            {
+              "canonical_key": "objectives",
+              "display_title": "OBJECTIVE OF THE PROGRAMME",
+              "expected_number": "3",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "objectives",
+                "objective",
+                "aims",
+                "objektif",
+                "matlamat"
+              ]
+            },
+            {
+              "canonical_key": "impact",
+              "display_title": "PROGRAMME IMPACT",
+              "expected_number": "4",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "impact",
+                "programme impact",
+                "expected outcome",
+                "expected outcomes",
+                "impak",
+                "madani"
+              ]
+            },
+            {
+              "canonical_key": "details",
+              "display_title": "DETAILS OF THE PROGRAMME",
+              "expected_number": "5",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "details of the programme",
+                "programme details",
+                "program details",
+                "butiran program",
+                "maklumat program"
+              ]
+            },
+            {
+              "canonical_key": "tentative",
+              "display_title": "PROGRAMME SCHEDULE",
+              "expected_number": "6",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "programme tentatives",
+                "programme tentative",
+                "programme schedule",
+                "tentative",
+                "schedule",
+                "tentatif",
+                "aturcara"
+              ]
+            },
+            {
+              "canonical_key": "committee",
+              "display_title": "LIST OF COMMITTEES",
+              "expected_number": "7",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "committee members",
+                "list of committees",
+                "committee",
+                "organising committee",
+                "jawatankuasa",
+                "ahli jawatankuasa"
+              ]
+            },
+            {
+              "canonical_key": "budget",
+              "display_title": "BUDGET IMPLICATION",
+              "expected_number": "8",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "expenditure",
+                "budget implication",
+                "budget",
+                "financial",
+                "belanjawan",
+                "perbelanjaan",
+                "anggaran perbelanjaan"
+              ]
+            },
+            {
+              "canonical_key": "approval_conclusion",
+              "display_title": "APPROVAL AND CONCLUSION",
+              "expected_number": "9",
+              "required": true,
+              "severity": "must_fix",
+              "aliases": [
+                "approval and conclusion",
+                "conclusion and approval",
+                "approval",
+                "endorsement",
+                "conclusion",
+                "penutup",
+                "pengesahan",
+                "kelulusan"
+              ]
+            }
+          ],
+          "check_section_order": true,
+          "check_section_numbering": true,
+          "required_tables": [
+            {
+              "table_type": "details",
+              "label": "Programme Details Table",
+              "expected_columns": [],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "tentative",
+              "label": "Programme Tentative / Schedule Table",
+              "expected_columns": [
+                "TIME",
+                "PROGRAMME"
+              ],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "committee",
+              "label": "Committee Members Table",
+              "expected_columns": [
+                "No.",
+                "Name",
+                "Matric No.",
+                "Position"
+              ],
+              "required": false,
+              "severity": "warning"
+            },
+            {
+              "table_type": "budget",
+              "label": "Expenditure / Budget Table",
+              "expected_columns": [
+                "NO.",
+                "PARTICULAR",
+                "QUANTITY",
+                "AMOUNT (RM)"
+              ],
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "table_type": "approval",
+              "label": "Approval & Signatory Block",
+              "expected_columns": [],
+              "required": true,
+              "severity": "must_fix"
+            }
+          ],
+          "required_details_fields": [
+            "Name of Programme",
+            "Date / Day",
+            "Venue",
+            "Organiser",
+            "Participants"
+          ],
+          "signatory_roles": [
+            {
+              "role_label": "Prepared by",
+              "aliases": [
+                "Prepared by",
+                "Prepared By",
+                "Disediakan oleh"
+              ],
+              "expected_person_hint": null,
+              "expected_title_hint": "Secretary of Programme",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Checked by",
+              "aliases": [
+                "Checked by",
+                "Checked By",
+                "Disemak oleh"
+              ],
+              "expected_person_hint": null,
+              "expected_title_hint": "Programme Manager",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Verified by",
+              "aliases": [
+                "Verified by",
+                "Verified By",
+                "Disahkan oleh"
+              ],
+              "expected_person_hint": null,
+              "expected_title_hint": "Lecturer / Trainer / Instructor / Facilitator",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Acknowledged by",
+              "aliases": [
+                "Acknowledged by",
+                "Acknowledge by",
+                "Acknowledge By",
+                "Acknowledged By"
+              ],
+              "expected_person_hint": "MDM. RAHAIDAH RAMLI",
+              "expected_title_hint": "Senior Assistant Director, Credited Co-Curricular Centre",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Recommended by",
+              "aliases": [
+                "Recommended by",
+                "Recommended By",
+                "Disokong oleh"
+              ],
+              "expected_person_hint": "MDM. RUZAI SYARILILI AIYU ABD RASHID",
+              "expected_title_hint": "Deputy Director, Credited Co-Curricular Centre",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Recommended by",
+              "aliases": [
+                "Recommended by",
+                "Recommended By",
+                "Disokong oleh"
+              ],
+              "expected_person_hint": "MDM. SHAHRIZAD SA-IDUL HAJ",
+              "expected_title_hint": "Director, Credited Co-Curricular Centre",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Recommended by",
+              "aliases": [
+                "Recommended by",
+                "Recommended By",
+                "Disokong oleh"
+              ],
+              "expected_person_hint": "PROF. DATO' DR. MOHAMAD FAUZAN BIN NOORDIN",
+              "expected_title_hint": "Deputy Rector, Student Development and Community Engagement",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Approved by",
+              "aliases": [
+                "Approved by",
+                "Approved By",
+                "Diluluskan oleh"
+              ],
+              "expected_person_hint": "MDM. NAAIMAH BT MAT @ AHMAD RADZI",
+              "expected_title_hint": "Executive Finance Director, Finance Division",
+              "required": true,
+              "severity": "must_fix"
+            },
+            {
+              "role_label": "Approved by",
+              "aliases": [
+                "Approved by",
+                "Approved By",
+                "Diluluskan oleh"
+              ],
+              "expected_person_hint": "PROF. EMERITUS DATUK DR. OSMAN BAKAR",
+              "expected_title_hint": "Rector, International Islamic University Malaysia",
+              "required": true,
+              "severity": "must_fix"
+            }
+          ],
+          "check_signatory_order": true,
+          "check_signatory_titles": true,
+          "check_signatory_dates": true,
+          "require_committee_matric_numbers": false,
+          "require_madani_script": true
+        },
+        "sanity_rules": {
+          "detect_placeholders": true,
+          "forbidden_template_phrases": [],
+          "check_budget_math": true,
+          "check_budget_numbering": true,
+          "check_date_time_consistency": true,
+          "check_matric_format": true,
+          "check_cover_details_consistency": true,
+          "check_submission_lead_time": true,
+          "min_submission_lead_days": 21,
+          "submission_lead_severity": "must_fix",
+          "check_budget_policy": true,
+          "require_budget_grand_total": true,
+          "max_refreshment_per_pax_rm": 10.0,
+          "max_total_budget_rm": null,
+          "min_total_budget_rm": 20000.0,
+          "check_budget_deficit": true
+        },
+        "ai_rules": {
+          "enabled": true,
+          "check_grammar_tone": true,
+          "check_objectives_clarity": true,
+          "check_iium_hlp_alignment": true,
+          "languages": [
+            "English",
+            "Bahasa Melayu"
+          ],
+          "custom_instructions": ""
         },
         "verdict_thresholds": {
           "ready_min_score": 85,
@@ -2111,8 +2154,8 @@
         ]
       }
     },
-    "ccc-ccap-madani": {
-      "template_id": "ccc-ccap-madani",
+    "ccc-below-20k": {
+      "template_id": "ccc-below-20k",
       "filename": "CCC_Proposal_Maqasid_Quran_Tafsir.docx",
       "parsed_doc": {
         "file_type": "docx",

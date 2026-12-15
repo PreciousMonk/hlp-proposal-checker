@@ -103,7 +103,8 @@ class SanityRules(BaseModel):
     check_budget_policy: bool = True
     require_budget_grand_total: bool = True
     max_refreshment_per_pax_rm: float = 10.0
-    max_total_budget_rm: float = 3000.0
+    max_total_budget_rm: Optional[float] = 3000.0
+    min_total_budget_rm: Optional[float] = None
     check_budget_deficit: bool = True
 
 

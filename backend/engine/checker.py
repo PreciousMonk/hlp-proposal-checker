@@ -136,9 +136,11 @@ def run_deterministic_checks(
     pm = doc.primary_page
 
     # 1.1 Paper size & orientation
-    exp_w, exp_h = _approx_paper_dims(lr.page_size)
-    # Handle portrait vs landscape dims check
-    w_ok = abs(pm.width_mm - exp_w) <= 6.5 and abs(pm.height_mm - exp_h) <= 6.5
+    allowed_sizes = [s.strip() for s in re.split(r"[|/]", lr.page_size or "A4") if s.strip()]
+    exp_pairs = [_approx_paper_dims(s) for s in allowed_sizes]
+    w_ok = any(abs(pm.width_mm - ew) <= 8.0 and abs(pm.height_mm - eh) <= 8.0 for ew, eh in exp_pairs)
+    size_label = " or ".join(allowed_sizes) if len(allowed_sizes) > 1 else lr.page_size
+    exp_dim_str = " or ".join(f"{ew:.0f} × {eh:.0f} mm" for ew, eh in exp_pairs)
     if not w_ok:
         issues.append(
             CheckIssue(
@@ -146,12 +148,12 @@ def run_deterministic_checks(
                 category="layout_typography",
                 severity="must_fix",
                 code="PAPER_SIZE_MISMATCH",
-                title=f"Paper size is not {lr.page_size}",
-                message=f"The sample template uses {lr.page_size} ({exp_w:.0f} × {exp_h:.0f} mm), whereas the draft uses {pm.width_mm:.1f} × {pm.height_mm:.1f} mm.",
-                expected=f"{lr.page_size} ({exp_w:.0f} × {exp_h:.0f} mm, {lr.orientation})",
+                title=f"Paper size is not {size_label}",
+                message=f"The sample template allows {size_label} ({exp_dim_str}), whereas the draft uses {pm.width_mm:.1f} × {pm.height_mm:.1f} mm.",
+                expected=f"{size_label} ({exp_dim_str}, {lr.orientation})",
                 found=f"{pm.width_mm:.1f} × {pm.height_mm:.1f} mm ({pm.orientation})",
                 location="Document Page Setup",
-                fix_steps=f"In Word or Google Docs, go to Layout -> Size (or File -> Page Setup) and set Paper Size to {lr.page_size}.",
+                fix_steps=f"In Word or Google Docs, go to Layout -> Size (or File -> Page Setup) and set Paper Size to {size_label}.",
             )
         )
     else:
@@ -159,7 +161,7 @@ def run_deterministic_checks(
             PassedCheck(
                 id=next_id("layp"),
                 category="layout_typography",
-                title=f"Paper size matches {lr.page_size}",
+                title=f"Paper size matches {size_label}",
                 detail=f"Detected {pm.width_mm:.1f} × {pm.height_mm:.1f} mm ({pm.orientation}).",
             )
         )
@@ -570,6 +572,14 @@ def run_deterministic_checks(
             comb_idx = next((i for i, h in enumerate(draft_lvl1) if h.canonical_key == "introduction_background"), None)
             if comb_idx is not None:
                 return comb_idx, draft_lvl1[comb_idx].block_id
+        if sec_rule.canonical_key == "approval_conclusion":
+            ac_idx = next((i for i, h in enumerate(draft_lvl1) if h.canonical_key in ("approval", "conclusion")), None)
+            if ac_idx is not None:
+                return ac_idx, draft_lvl1[ac_idx].block_id
+        if sec_rule.canonical_key in ("approval", "conclusion"):
+            ac_idx = next((i for i, h in enumerate(draft_lvl1) if h.canonical_key == "approval_conclusion"), None)
+            if ac_idx is not None:
+                return ac_idx, draft_lvl1[ac_idx].block_id
         # 3. Alias substring match
         for idx, dh in enumerate(draft_lvl1):
             t_low = dh.clean_title.lower()
@@ -848,9 +858,9 @@ def run_deterministic_checks(
         for b in doc.blocks:
             if b.kind == "heading":
                 ck = canonicalize_heading_title(b.text)
-                if ck == "approval":
+                if ck in ("approval", "approval_conclusion"):
                     in_app = True
-                elif in_app:
+                elif in_app and ck not in ("conclusion", "budget"):
                     break
                 continue
             if in_app and b.kind != "table" and (b.text or "").strip():
@@ -876,7 +886,7 @@ def run_deterministic_checks(
                 return "Approved by", 4
             return lbl.strip(), 5
 
-        name_noise = {"prof", "dr", "madam", "puan", "pn", "encik", "en", "mr", "ms", "mrs", "ir", "ts", "ustaz", "ustazah", "dato", "datin", "binti", "bt", "bin", "b", "hj", "hjh"}
+        name_noise = {"prof", "dr", "madam", "mdm", "puan", "pn", "encik", "en", "mr", "ms", "mrs", "ir", "ts", "ustaz", "ustazah", "dato", "datin", "datuk", "tan", "sri", "emeritus", "binti", "bt", "bin", "b", "hj", "hjh"}
 
         def _clean_name_toks(s: str) -> list[str]:
             s_c = re.sub(r"[\u200b\u200c\u200d\ufeff’'`.,()\-]", " ", s or "").lower()
@@ -921,11 +931,24 @@ def run_deterministic_checks(
         def _title_matches(exp_title: str, blob: str) -> bool:
             el = exp_title.lower()
             bl = blob.lower()
-            if re.search(r"(senior assistant director|administrative officer|ccc|credited co-curricular)", el) and not re.search(r"director,?\s*credited", el):
+            if "secretary" in el and "programme manager" not in el and "program manager" not in el:
+                return "secretary" in bl
+            if re.search(r"(lecturer|trainer|instructor|facilitator)", el):
+                return bool(re.search(r"(lecturer|trainer|instructor|facilitator|advisor|head.*huffaz|head.*\bhlp\b)", bl))
+            if "deputy director" in el:
+                return "deputy director" in bl
+            if re.search(r"(finance director|executive finance)", el):
+                return bool(re.search(r"(finance director|executive finance|finance division)", bl))
+            if "deputy rector" in el:
+                return "deputy rector" in bl
+            if re.search(r"\brector\b", el) and "deputy" not in el:
+                return bool(re.search(r"\brector\b", bl) and "deputy rector" not in bl)
+            el_no_asst = re.sub(r"(?:senior\s+)?assistant\s+director", "", el)
+            if re.search(r"(senior assistant director|administrative officer|ccc|credited co-curricular)", el) and "director" not in el_no_asst:
                 if re.search(r"(senior assistant director|assistant director|administrative officer|sen\.\s*administrative|credited co-curricular|\bccc\b)", bl):
                     return True
-            if "director" in el and "assistant" not in el:
-                if re.search(r"\bdirector\b", bl) and "assistant director" not in bl:
+            if "director" in el and "assistant" not in el and "deputy" not in el and "finance" not in el:
+                if re.search(r"\bdirector\b", bl) and "assistant director" not in bl and "deputy director" not in bl and "finance director" not in bl:
                     return True
             if re.search(r"\bhead\b", el) and re.search(r"\bhead\b", bl) and re.search(r"(huffaz|\bhlp\b)", bl):
                 return True
@@ -1009,6 +1032,11 @@ def run_deterministic_checks(
                     )
                 )
 
+        role_counts: dict[str, int] = {}
+        for r in sr.signatory_roles:
+            if r.required:
+                role_counts[r.role_label] = role_counts.get(r.role_label, 0) + 1
+
         missing_roles: list[str] = []
         for role in sr.signatory_roles:
             if not role.required:
@@ -1018,16 +1046,31 @@ def run_deterministic_checks(
                 pc for pc in parsed_cells
                 if pc["role_label"] == role.role_label or any(c.lower() in pc["raw_cell"].lower() for c in candidates if c)
             ]
-            if not matching_cells and not any(c.lower() in app_low for c in candidates if c):
+            slot_missing = False
+            if (
+                role_counts.get(role.role_label, 0) > 1
+                and len(matching_cells) < role_counts[role.role_label]
+                and role.expected_person_hint
+            ):
+                p_hit = any(_person_matches(role.expected_person_hint, pc["raw_cell"]) for pc in matching_cells)
+                t_hit = bool(
+                    role.expected_title_hint
+                    and any(_title_matches(role.expected_title_hint, pc["raw_cell"]) for pc in matching_cells)
+                )
+                if not p_hit and not t_hit:
+                    slot_missing = True
+
+            if (not matching_cells and not any(c.lower() in app_low for c in candidates if c)) or slot_missing:
                 missing_roles.append(role.role_label)
+                slot_desc = f" ({role.expected_title_hint or role.expected_person_hint})" if slot_missing else ""
                 issues.append(
                     CheckIssue(
                         id=next_id("sig"),
                         category="structure_signatories",
                         severity=role.severity,
                         code="MISSING_SIGNATORY_ROLE",
-                        title=f"Missing approval signatory: {role.role_label}",
-                        message=f"The sample's Approval section includes '{role.role_label}', which was not found in your Approval block.",
+                        title=f"Missing approval signatory: {role.role_label}{slot_desc}",
+                        message=f"The sample's Approval section includes '{role.role_label}{slot_desc}', which was not found in your Approval block.",
                         expected=role.role_label + (f" ({role.expected_title_hint})" if role.expected_title_hint else ""),
                         found="Signatory role not found in Approval section",
                         location="Approval / Endorsement Section",

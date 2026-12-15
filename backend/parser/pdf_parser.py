@@ -87,21 +87,22 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
     last_para_ctx: str = ""
 
     # First collect pdfplumber tables per page so we can include them per page
-    plumber_tables_by_page: dict[int, list[list[list[str]]]] = {}
+    plumber_tables_by_page: dict[int, list[dict]] = {}
     try:
         with pdfplumber.open(file_path) as pdoc:
             for pidx, page in enumerate(pdoc.pages):
-                raw_tables = page.extract_tables() or []
-                cleaned_tables: list[list[list[str]]] = []
-                for tbl in raw_tables:
+                found_tbls = page.find_tables() or []
+                cleaned_tables: list[dict] = []
+                for tbl_obj in found_tbls:
+                    raw_tbl = tbl_obj.extract() or []
                     rows = [
                         [re.sub(r"[\u200b\u200c\u200d\ufeff]", "", re.sub(r"\s+", " ", (cell or ""))).strip() for cell in row]
-                        for row in tbl
+                        for row in raw_tbl
                         if row
                     ]
                     compacted = _compact_table_rows(rows)
                     if compacted:
-                        cleaned_tables.append(compacted)
+                        cleaned_tables.append({"rows": compacted, "top": float(tbl_obj.bbox[1])})
                 plumber_tables_by_page[pidx] = cleaned_tables
     except Exception:
         plumber_tables_by_page = {}
@@ -123,61 +124,100 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
         x0s, x1s, y0s, y1s = [], [], [], []
         page_lines: list[dict] = []
 
+        raw_spans: list[dict] = []
         for blk in page_dict.get("blocks", []):
             if blk.get("type") != 0:
                 continue
-            bx0, by0, bx1, by1 = blk["bbox"]
             for line in blk.get("lines", []):
-                spans = line.get("spans", [])
-                raw_joined = "".join(s.get("text", "") for s in spans)
-                line_text = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", re.sub(r"\s+", " ", raw_joined)).strip()
-                if not line_text:
-                    continue
-                lx0, ly0, lx1, ly1 = line["bbox"]
-                # Check header / footer band
-                if ly0 < rect.height * 0.055:
-                    has_header_text = True
-                    if re.search(r"^(?:page\s*)?\d+(?:\s*(?:/|of)\s*\d+)?$", line_text, re.IGNORECASE):
-                        has_page_numbers = True
-                elif ly1 > rect.height * 0.935:
-                    has_footer_text = True
-                    if re.search(r"^(?:page\s*)?\d+(?:\s*(?:/|of)\s*\d+)?$", line_text, re.IGNORECASE):
-                        has_page_numbers = True
-                else:
-                    x0s.append(lx0)
-                    x1s.append(lx1)
-                    y0s.append(ly0)
-                    y1s.append(ly1)
-
-                span_fonts: Counter[str] = Counter()
-                span_sizes: Counter[float] = Counter()
-                bold_chars = 0
-                total_chars = 0
-                for s in spans:
-                    stxt = s.get("text", "").strip()
-                    if not stxt:
+                for s in line.get("spans", []):
+                    stxt = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", s.get("text", ""))
+                    if not stxt.strip():
                         continue
-                    w = len(stxt)
-                    fn = normalize_font_name(s.get("font"))
-                    if fn:
-                        span_fonts[fn] += w
-                    sz = round(float(s.get("size", 12.0)), 1)
-                    span_sizes[sz] += w
-                    flags = s.get("flags", 0)
-                    raw_fn = (s.get("font") or "").lower()
-                    if (flags & 16) or "bold" in raw_fn:
-                        bold_chars += w
-                    total_chars += w
+                    sbox = s.get("bbox") or line["bbox"]
+                    raw_spans.append(
+                        {
+                            "text": stxt,
+                            "bbox": sbox,
+                            "font": s.get("font"),
+                            "size": float(s.get("size", 12.0)),
+                            "flags": s.get("flags", 0),
+                        }
+                    )
 
-                page_lines.append(
-                    {
-                        "text": line_text,
-                        "bbox": (lx0, ly0, lx1, ly1),
-                        "font": span_fonts.most_common(1)[0][0] if span_fonts else None,
-                        "size": span_sizes.most_common(1)[0][0] if span_sizes else None,
-                        "bold": (bold_chars >= total_chars * 0.6) if total_chars else False,
-                    }
-                )
+        buckets: list[dict] = []
+        for sp in sorted(raw_spans, key=lambda x: ((x["bbox"][1] + x["bbox"][3]) / 2.0, x["bbox"][0])):
+            ymid = (sp["bbox"][1] + sp["bbox"][3]) / 2.0
+            placed = False
+            for bk in buckets:
+                if abs(ymid - bk["ymid"]) <= 4.0:
+                    bk["spans"].append(sp)
+                    bk["ymid"] = sum((x["bbox"][1] + x["bbox"][3]) / 2.0 for x in bk["spans"]) / len(bk["spans"])
+                    placed = True
+                    break
+            if not placed:
+                buckets.append({"ymid": ymid, "spans": [sp]})
+        buckets.sort(key=lambda b: b["ymid"])
+
+        for bk in buckets:
+            spans = sorted(bk["spans"], key=lambda x: x["bbox"][0])
+            parts = [spans[0]["text"]]
+            prev_x1 = spans[0]["bbox"][2]
+            for s in spans[1:]:
+                gap = s["bbox"][0] - prev_x1
+                if gap > max(1.8, s["size"] * 0.16) and not parts[-1].endswith(" ") and not s["text"].startswith(" "):
+                    parts.append(" ")
+                parts.append(s["text"])
+                prev_x1 = max(prev_x1, s["bbox"][2])
+            line_text = re.sub(r"\s+", " ", "".join(parts)).strip()
+            if not line_text:
+                continue
+            lx0 = min(s["bbox"][0] for s in spans)
+            ly0 = min(s["bbox"][1] for s in spans)
+            lx1 = max(s["bbox"][2] for s in spans)
+            ly1 = max(s["bbox"][3] for s in spans)
+
+            if ly0 < rect.height * 0.055:
+                has_header_text = True
+                if re.search(r"^(?:page\s*)?\d+(?:\s*(?:/|of)\s*\d+)?$", line_text, re.IGNORECASE):
+                    has_page_numbers = True
+            elif ly1 > rect.height * 0.935:
+                has_footer_text = True
+                if re.search(r"^(?:page\s*)?\d+(?:\s*(?:/|of)\s*\d+)?$", line_text, re.IGNORECASE):
+                    has_page_numbers = True
+            else:
+                x0s.append(lx0)
+                x1s.append(lx1)
+                y0s.append(ly0)
+                y1s.append(ly1)
+
+            span_fonts: Counter[str] = Counter()
+            span_sizes: Counter[float] = Counter()
+            bold_chars = 0
+            total_chars = 0
+            for s in spans:
+                stxt = s["text"].strip()
+                if not stxt:
+                    continue
+                w = len(stxt)
+                fn = normalize_font_name(s.get("font"))
+                if fn:
+                    span_fonts[fn] += w
+                sz = round(s["size"], 1)
+                span_sizes[sz] += w
+                raw_fn = (s.get("font") or "").lower()
+                if (s["flags"] & 16) or "bold" in raw_fn:
+                    bold_chars += w
+                total_chars += w
+
+            page_lines.append(
+                {
+                    "text": line_text,
+                    "bbox": (lx0, ly0, lx1, ly1),
+                    "font": span_fonts.most_common(1)[0][0] if span_fonts else None,
+                    "size": span_sizes.most_common(1)[0][0] if span_sizes else None,
+                    "bold": (bold_chars >= total_chars * 0.6) if total_chars else False,
+                }
+            )
 
         m_left = round(min(x0s) * _PT_TO_IN, 2) if x0s else 1.0
         m_right = round((rect.width - max(x1s)) * _PT_TO_IN, 2) if x1s else 1.0
@@ -214,7 +254,8 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
         for ln in page_lines:
             text = ln["text"]
             ly0, ly1 = ln["bbox"][1], ln["bbox"][3]
-            if ly0 < rect.height * 0.055 or ly1 > rect.height * 0.935:
+            is_hdr_band = ly0 < rect.height * 0.055 or ly1 > rect.height * 0.935
+            if is_hdr_band and not re.match(r"^\s*\d+(?:\.\d+)?[\.\)]?\s+[A-Za-z]", text):
                 continue
 
             is_bold = ln["bold"]
@@ -364,10 +405,25 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
             )
 
         # Append extracted tables for this page
-        for rows in plumber_tables_by_page.get(pidx, []):
+        for tinfo in plumber_tables_by_page.get(pidx, []):
+            rows = tinfo["rows"]
+            tbl_top = tinfo["top"]
+            prec_ctx = [
+                ln["text"]
+                for ln in page_lines
+                if ln["bbox"][3] <= tbl_top + 6.0
+                and (
+                    re.match(r"^\d+(?:\.\d+)?\s+[A-Za-z]", ln["text"])
+                    or any(
+                        k in ln["text"].lower()
+                        for k in ("expenses", "return on investment", "income", "fees", "committee", "tentative", "schedule", "details")
+                    )
+                )
+            ]
+            tbl_para_ctx = prec_ctx[-1] if prec_ctx else last_para_ctx
             headers = rows[0] if rows else []
             ttype = _classify_table(headers, rows, last_heading_ctx)
-            b_kind = classify_budget_kind(last_heading_ctx, last_para_ctx, rows) if ttype == "budget" else None
+            b_kind = classify_budget_kind(last_heading_ctx, tbl_para_ctx, rows) if ttype == "budget" else None
             block_id = f"b-{block_counter}"
             block_counter += 1
             tables.append(
@@ -376,7 +432,7 @@ def parse_pdf(file_path: str, filename: Optional[str] = None) -> ParsedDocument:
                     table_type=ttype,  # type: ignore[arg-type]
                     budget_kind=b_kind,
                     heading_context=last_heading_ctx,
-                    prev_paragraph_context=last_para_ctx,
+                    prev_paragraph_context=tbl_para_ctx,
                     headers=headers,
                     rows=rows,
                     page_hint=pidx + 1,
